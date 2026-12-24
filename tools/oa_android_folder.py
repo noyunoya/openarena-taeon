@@ -5,7 +5,7 @@ def sub(path, old, new):
     s = open(path).read()
     if new in s: return
     assert s.count(old) == 1, (path, old); open(path, 'w').write(s.replace(old, new))
-DATA_ZIP = 'https://github.com/noyunoya/OpenArena-Taeon/releases/download/v0.0.4/taeon-data.zip'   # tools/make_public_data.py
+DATA_ZIP = 'https://github.com/noyunoya/OpenArena-Taeon/releases/download/v0.0.5/taeon-data.zip'   # tools/make_public_data.py
 cfg = 'project/jni/application/openarena/AndroidAppSettings.cfg'
 s = open(cfg).read()
 for key, value in (('AppName', '"OpenArena:Taeon"'), ('AccessSdCard', 'y'), ('ReadObbFile', 'n'),

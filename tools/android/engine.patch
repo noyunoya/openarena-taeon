@@ -1,0 +1,85 @@
+diff --git a/code/client/snd_codec_ogg.c b/code/client/snd_codec_ogg.c
+index c424649..743d12e 100644
+--- a/code/client/snd_codec_ogg.c
++++ b/code/client/snd_codec_ogg.c
+@@ -253,7 +253,7 @@ snd_stream_t *S_OGG_CodecOpenStream(const char *filename)
+ 	}
+ 
+ 	// alloctate the OggVorbis_File
+-	vf = Z_Malloc(sizeof(OggVorbis_File));
++	vf = calloc(1, sizeof(OggVorbis_File));
+ 	if(!vf)
+ 	{
+ 		S_CodecUtilClose(&stream);
+@@ -264,7 +264,7 @@ snd_stream_t *S_OGG_CodecOpenStream(const char *filename)
+ 	// open the codec with our callbacks and stream as the generic pointer
+ 	if(ov_open_callbacks(stream, vf, NULL, 0, S_OGG_Callbacks) != 0)
+ 	{
+-		Z_Free(vf);
++		free(vf);
+ 
+ 		S_CodecUtilClose(&stream);
+ 
+@@ -276,7 +276,7 @@ snd_stream_t *S_OGG_CodecOpenStream(const char *filename)
+ 	{
+ 		ov_clear(vf);
+ 
+-		Z_Free(vf);
++		free(vf);
+ 
+ 		S_CodecUtilClose(&stream);
+ 
+@@ -288,7 +288,7 @@ snd_stream_t *S_OGG_CodecOpenStream(const char *filename)
+ 	{
+ 		ov_clear(vf);
+ 
+-		Z_Free(vf);
++		free(vf);
+ 
+ 		S_CodecUtilClose(&stream);
+ 
+@@ -301,7 +301,7 @@ snd_stream_t *S_OGG_CodecOpenStream(const char *filename)
+ 	{
+ 		ov_clear(vf);
+ 
+-		Z_Free(vf);
++		free(vf);
+ 
+ 		S_CodecUtilClose(&stream);
+ 
+@@ -345,7 +345,7 @@ void S_OGG_CodecCloseStream(snd_stream_t *stream)
+ 	ov_clear((OggVorbis_File *) stream->ptr);
+ 
+ 	// free the OGG codec control struct
+-	Z_Free(stream->ptr);
++	free(stream->ptr);
+ 
+ 	// close the stream
+ 	S_CodecUtilClose(&stream);
+diff --git a/code/renderer/tr_image_png.c b/code/renderer/tr_image_png.c
+index 10dc591..d7857d0 100644
+--- a/code/renderer/tr_image_png.c
++++ b/code/renderer/tr_image_png.c
+@@ -59,7 +59,7 @@ PNG LOADING
+  *  is bigger than 0 a body and a CRC of the body follow.
+  */
+ 
+-struct PNG_ChunkHeader
++struct __attribute__((packed)) PNG_ChunkHeader
+ {
+ 	uint32_t Length;
+ 	uint32_t Type;
+@@ -88,7 +88,7 @@ typedef uint32_t PNG_ChunkCRC;
+  *  Per specification the first chunk after the signature SHALL be IHDR.
+  */
+ 
+-struct PNG_Chunk_IHDR
++struct __attribute__((packed)) PNG_Chunk_IHDR
+ {
+ 	uint32_t Width;
+ 	uint32_t Height;
+diff --git a/misc/quake3-tango.png b/misc/quake3-tango.png
+old mode 100644
+new mode 100755
+index 6654c27..3d2ec3c
+Binary files a/misc/quake3-tango.png and b/misc/quake3-tango.png differ

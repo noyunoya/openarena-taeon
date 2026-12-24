@@ -1,0 +1,21 @@
+# OpenArena:Taeon
+
+A demo-style single player ladder for OpenArena, with a green menu, new screens between tiers, extra fighters,
+Freedoomguy, and an Android build you can add your own files to.
+
+This repository holds the build scripts, our changes to other projects' source, and Freedoomguy. It holds **no game
+data**: the scripts build the packs from your own copy of OpenArena and from the free packs named in CREDITS.md.
+
+- `tools/make_demo.py`: builds the PC demo.
+- `tools/oa_ui.patch`, `tools/oa_game.patch`: changes to https://github.com/OpenArena/gamecode, branch `oa-0.8.8`.
+- `tools/build_oa_android.sh`, `tools/oa_android_folder.py`, `tools/android/`: the Android app, built from
+  https://github.com/pelya/commandergenius (commit 7c75c47).
+- `tools/make_fdg.py`, `ep_assets/freedoomguy/`: the Freedoomguy player model and its animations.
+
+The scripts expect the game folders under `C:/Games/`; edit the paths at the top of each script to match yours.
+Some need tools that are not included (ffmpeg, the Quake III mod compilers in `ep_src/bin`, Blender's numpy).
+
+## Licence
+
+Code and patches: GPL-2.0-or-later, as the OpenArena and ioquake3 code they change (commandergenius keeps its own
+licences). Art and sound: see CREDITS.md.

@@ -396,6 +396,7 @@ def render(body, posed, texture, size, box, yaw=0.0):
 
 
 def build(pack):
+    pack.writestr(DEST, '')                                  # the model menu only lists folders the pack names
     b = Body()
     dead = deaths(b)
     torso = torso_anims(b)

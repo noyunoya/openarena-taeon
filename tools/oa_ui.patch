@@ -1937,7 +1937,7 @@ index 0ba5512..3f263c5 100644
  //
  // ui_setup.c
 diff --git a/code/q3_ui/ui_menu.c b/code/q3_ui/ui_menu.c
-index c407a45..b8e342e 100644
+index c407a45..7dc5938 100644
 --- a/code/q3_ui/ui_menu.c
 +++ b/code/q3_ui/ui_menu.c
 @@ -36,7 +36,7 @@ MAIN MENU
@@ -2114,7 +2114,7 @@ index c407a45..b8e342e 100644
 +		UI_DrawProportionalString( 320, 372, "DEMO      FOR MATURE AUDIENCES      DEMO", UI_CENTER|UI_SMALLFONT, taeon_green );
 +		UI_DrawString( 320, 392, "OpenArena, noyunoya, 2005-2026, OpenArena Team, NoyuNoya", UI_CENTER|UI_SMALLFONT, color );
 +		UI_DrawString( 320, 406, "OpenArena:TAEON comes with NO WARRANTY, NADA, ZILCH!", UI_CENTER|UI_SMALLFONT, color );
-+		UI_DrawString( 320, 420, "Everything goes to their rightful owners and makers! This is a DEMO of the mod!", UI_CENTER|UI_SMALLFONT, color );
++		UI_DrawString( 320, 420, "Everything goes to their rightful owners and makers! Only Tier 0 + 1 for now!", UI_CENTER|UI_SMALLFONT, color );
 +		UI_DrawString( 320, 434, "If you break it - you get to keep both fuckin pieces! GLHF.", UI_CENTER|UI_SMALLFONT, color );
 +		UI_DrawString( 320, 448, "(Redistribution where applies, take a look at CREDITS in your gamedir.)", UI_CENTER|UI_SMALLFONT, color );
                  

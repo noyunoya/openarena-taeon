@@ -3,6 +3,8 @@
 A demo-style single player ladder for OpenArena, with a green menu, new screens between tiers, extra fighters,
 Freedoomguy, and an Android build you can add your own files to.
 
+**Heads up:** the demo only has Tier 0 (the tutorial) and Tier 1 for now.
+
 This repository holds the build scripts, our changes to other projects' source, and Freedoomguy. It holds **no game
 data**: the scripts build the packs from your own copy of OpenArena and from the free packs named in CREDITS.md.
 

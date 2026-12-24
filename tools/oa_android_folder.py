@@ -5,10 +5,11 @@ def sub(path, old, new):
     s = open(path).read()
     if new in s: return
     assert s.count(old) == 1, (path, old); open(path, 'w').write(s.replace(old, new))
+DATA_ZIP = 'https://github.com/noyunoya/OpenArena-Taeon/releases/download/v0.0.4/taeon-data.zip'   # tools/make_public_data.py
 cfg = 'project/jni/application/openarena/AndroidAppSettings.cfg'
 s = open(cfg).read()
 for key, value in (('AppName', '"OpenArena:Taeon"'), ('AccessSdCard', 'y'), ('ReadObbFile', 'n'),
-                   ('AppDataDownloadUrl', '"!Game logic|:baseoa/pak7-android.pk3:pak7-android.pk3"'),
+                   ('AppDataDownloadUrl', '"!Game logic|:baseoa/pak7-android.pk3:pak7-android.pk3^!OpenArena:Taeon data (373 MB)|' + DATA_ZIP + '"'),
                    ('AppCmdline', "'openarena +set fs_homepath /storage/emulated/0/OpenArena'")):
     s, n = re.subn(r'(?m)^%s=.*$' % key, lambda m: '%s=%s' % (key, value), s); assert n == 1, key
 open(cfg, 'w').write(s)
@@ -105,6 +106,16 @@ sub(settings, """			Log.i("SDL", "libSDL: Settings.LoadConfig(): loaded settings
 				p.getSharedPreferences("taeon", 0).edit().putBoolean("gesturesOff", true).apply();
 			}
 			Log.i("SDL", "libSDL: Settings.LoadConfig(): loaded settings successfully");
+""")
+# the data zip is left alone when the folder already holds all of it (copied by hand, or fetched before): never write
+# over someone's own files.  zz_zombie.pk3 is the last pack in the zip, so a download cut short is fetched again
+sub('project/java/DataDownloader.java', """		HttpURLConnection request = null;
+		long totalLen = 0;
+""", """		if( DataDownloadUrl.contains("taeon-data.zip") && new File(getOutFilePath("baseoa/zz_zombie.pk3")).exists() )
+			return true;
+
+		HttpURLConnection request = null;
+		long totalLen = 0;
 """)
 sub('project/java/Video.java', 'String commandline = Globals.CommandLine;',
     'String commandline = Globals.CommandLine;\n\t\tcommandline += TaeonContent.modArgs();')

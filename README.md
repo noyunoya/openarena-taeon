@@ -3,6 +3,8 @@
 A demo-style single player ladder for OpenArena, with a green menu, new screens between tiers, extra fighters,
 Freedoomguy, and an Android build you can add your own files to.
 
+**[Read the manual](manual/OpenArena-Taeon_manual.pdf)**: fighters, Arena Lords, arenas, weapons, powerups and the story so far.
+
 **Heads up:** the demo only has Tier 0 (the tutorial) and Tier 1 for now.
 
 New in 0.1.0: an **early version of the Expansion, Temple Of Notre Dame**, comes with the game: press EXPANSION on the main menu. It has its own menu. Its textures, secrets and cutscenes are not

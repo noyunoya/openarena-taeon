@@ -36,7 +36,7 @@ TIER1 = [('dm3ish', 'Abandoned Station', 'skelebot smarine', 10),
          ('demo_deck', 'The Deck', 'xan', 15)]
 # names the game's own bot list lacks
 BOTS = "".join('{\nname %s\nmodel %s\naifile bots/%s_c.c\n}\n' % bot for bot in
-               (('Khrome', 'skelebot/khrome', 'grunt'), ('SMarine', 'smarine', 'grunt'), ('Slammer', 'sergei', 'sergei'), ('Xan', 'xan', 'sergei')))
+               (('Khrome', 'skelebot/khrome', 'khrome'), ('SMarine', 'smarine', 'grunt'), ('Slammer', 'sergei', 'sergei'), ('Xan', 'xan', 'sergei')))
 
 # the single player ladder; "training" makes the entry Quake III's tier 0
 LADDER = """{

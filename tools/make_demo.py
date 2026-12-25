@@ -48,7 +48,7 @@ type "single ffa tourney"
 special "training"
 }
 {
-map "fan"
+map "demo_khrome"
 longname "Proving Ground"
 bots "Khrome"
 fraglimit 5
@@ -147,6 +147,7 @@ if __name__ == '__main__':
         shutil.copy('work/fdg/' + f, OUT + 'baseoa/')
     subprocess.run([sys.executable, '-I', 'tools/make_khrome.py', OUT + 'baseoa/zz_khrome.pk3'], check=True)     # liquid metal
     subprocess.run([sys.executable, '-I', 'tools/make_assassin_sounds.py', OUT + 'baseoa/zz_assassin.pk3'], check=True)
+    subprocess.run([sys.executable, '-I', 'tools/make_khrome_map.py', OUT + 'baseoa/zz_demo_khrome.pk3'], check=True)  # Aggressor
     subprocess.run([sys.executable, '-I', 'tools/make_dualpose.py', OUT + 'baseoa/zz_dualpose.pk3'], check=True)   # after every fighter is in
     subprocess.run([sys.executable, '-I', 'tools/make_hudheads.py', OUT + 'baseoa/zz_hudheads.pk3'], check=True)   # no neck in the portrait
     if INTRO or ENDING or TIER0:

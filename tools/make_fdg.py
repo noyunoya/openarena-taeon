@@ -427,7 +427,7 @@ def skin_of(folder, skin):
 
 # the game's name for a sound -> LibreQuake's (Quake has no taunt: a sharp breath stands in)
 VOICE = {'pain25_1': 'pain1', 'pain50_1': 'pain2', 'pain75_1': 'pain3', 'pain100_1': 'pain4', 'death1': 'death1', 'death2': 'death2',
-         'death3': 'death3', 'jump1': 'plyrjmp8', 'fall1': 'land2', 'falling1': 'death4', 'gasp': 'gasp1', 'drown': 'drown1',
+         'death3': 'death3', 'jump1': 'pain1', 'fall1': 'land2', 'falling1': 'death4', 'gasp': 'gasp1', 'drown': 'drown1',
          'taunt': 'gasp2'}
 
 
@@ -437,8 +437,11 @@ def librequake_voice(pack, model, pitch):
         for name, theirs in VOICE.items():
             out = os.path.join(tmp, name + '.wav')
             deeper = 'asetrate=%d,' % int(22050 * pitch) if pitch != 1 else ''
+            filters = 'aresample=22050,%saresample=22050' % deeper
+            if name == 'jump1':                             # Quake's jump file is a faint rattle: a short "hup" instead
+                filters += ',atrim=0:0.2,asetrate=24700,aresample=22050,volume=0.8,afade=t=out:st=0.11:d=0.07'
             subprocess.run([ffmpeg, '-v', 'error', '-y', '-i', 'ep_assets/librequake/sound/%s.wav' % theirs, '-af',
-                            'aresample=22050,%saresample=22050' % deeper, '-ac', '1', '-acodec', 'pcm_s16le', out], check=True)
+                            filters, '-ac', '1', '-acodec', 'pcm_s16le', out], check=True)
             pack.write(out, 'sound/player/%s/%s.wav' % (model, name))
 
 

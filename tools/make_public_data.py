@@ -38,6 +38,15 @@ if __name__ == '__main__':
             out.writestr('baseoa/' + name, data)
         for f in ('COPYING', 'CREDITS'):
             out.write(DEMO + f, 'baseoa/' + f + '.txt')
+        # the early Temple Of Notre Dame: EntityPlus as its authors give it out (CC BY-NC, their licence files with it),
+        # the fix that lets its example map run in OpenArena, and our rebuild of that map
+        for f in ('pak0.pk3', 'pak1_openarena.pk3', 'zz_temple.pk3', 'zz_zdemo_menu.pk3'):
+            data = open(DEMO + 'EntityPlus/' + f, 'rb').read()
+            same = [i.filename for i in zipfile.ZipFile(io.BytesIO(data)).infolist() if (i.file_size, i.CRC) in theirs]
+            if same: print('SAME AS QUAKE III in', f, len(same), same[:6])
+            out.writestr('EntityPlus/' + f, data)
+        for f in sorted(glob.glob('ep_src/assets/entityplus/docs/*.txt')):
+            out.write(f, 'EntityPlus/docs/' + os.path.basename(f))
         # last on purpose: the app takes this file as the sign that everything before it arrived (TaeonUpdate.java)
         version = open('tools/oa_android_folder.py').read().split('/releases/download/')[1].split('/')[0]
         out.writestr('baseoa/taeon-version.txt', version + '\n')

@@ -38,3 +38,13 @@
 ## Touch controls (Android, in_touchLayout 1)
 
 - The behaviour follows engine/client/input/in_touch.c from Xash3D FWGS (https://github.com/FWGS/xash3d-fwgs), "touchscreen support prototype" by mittorn, GPLv3 or later. Our code: tools/android/touch/cl_touch.c, GPLv3 or later, so the app built with it is distributed under GPLv3.
+
+## Temple Of Notre Dame (early Expansion, in EntityPlus/)
+
+- EntityPlus by Eraser (TheEnginesOfCreation) and contributors: https://github.com/TheEnginesOfCreation/EntityPlus .
+  Its assets are CC BY-NC 4.0, some CC BY-NC-SA 3.0; their licence files are in EntityPlus/docs/. Its code is Quake III's, GPL.
+- zz_temple.pk3 is EntityPlus's example map rebuilt with our changes (tools/make_temple.py); our code changes are in
+  tools/ep_temple.patch, against EntityPlus 1.1.11.
+- Heavy Machinegun: the Cube MetalHeart minigun (CC BY-NC 3.0 model, CC BY-SA sound). Obsidian and Strogg: reworked
+  from OpenArena's Skelebot and Space Marine (GPL).
+- zz_zdemo_menu.pk3: the Expansion's menu, its picture taken in the Temple.

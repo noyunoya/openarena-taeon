@@ -160,7 +160,7 @@ if __name__ == '__main__':
         shutil.copy(f, OUT + 'EntityPlus/')
     # the OpenArena fix for EntityPlus's example map (Temple Escape)
     shutil.copy('extras/pak1_openarena.pk3', OUT + 'EntityPlus/')
-    subprocess.run([sys.executable, '-I', 'tools/build_ui.py', 'ep_src', OUT + 'EntityPlus/zz_zdemo_menu.pk3', 'DEMO_MENU'], check=True, capture_output=True)
+    subprocess.run([sys.executable, '-I', 'tools/make_temple_menu.py', OUT + 'EntityPlus/zz_zdemo_menu.pk3', 'DEMO_MENU'], check=True, capture_output=True)
     open(OUT + 'Play Demo.bat', 'w', newline='\r\n').write(
         '@echo off\ncd /d "%~dp0"\nstart "" ioquake3.x86_64.exe +set com_basegame baseoa +set com_homepath OpenArenaDemo +set com_hunkMegs 512 %*\n')
     print('maps', len(maps), ' demo %.0f MB (baseoa %.0f), original %.0f MB' % (size(OUT), size(OUT + 'baseoa'), size(SRC)))

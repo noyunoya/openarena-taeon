@@ -5,11 +5,17 @@ Freedoomguy, and an Android build you can add your own files to.
 
 **Heads up:** the demo only has Tier 0 (the tutorial) and Tier 1 for now.
 
+New in 0.1.0: an **early version of the Expansion, Temple Of Notre Dame**, comes with the data. In the app open
+Get custom content, then press Play > EntityPlus. It has its own menu. Its textures, secrets and cutscenes are not
+finished, and it has not been tried on a phone yet.
+
 This repository holds the build scripts, our changes to other projects' source, and Freedoomguy. It holds **no game
 data**: the scripts build the packs from your own copy of OpenArena and from the free packs named in CREDITS.md.
 
 - `tools/make_demo.py`: builds the PC demo.
 - `tools/oa_ui.patch`, `tools/oa_game.patch`: changes to https://github.com/OpenArena/gamecode, branch `oa-0.8.8`.
+- `tools/make_temple.py`, `tools/make_temple_menu.py`, `tools/ep_temple.patch`: the Temple, its menu, and our changes
+  to https://github.com/TheEnginesOfCreation/EntityPlus 1.1.11.
 - `tools/build_oa_android.sh`, `tools/oa_android_folder.py`, `tools/android/`: the Android app, built from
   https://github.com/pelya/commandergenius (commit 7c75c47).
 - `tools/make_fdg.py`, `tools/lq_anims.py`, `ep_assets/arena_models/`: the Freedoomguy and LibreRanger player models; the Rangers move with LibreQuake's own animations (`ep_assets/librequake/`, BSD).

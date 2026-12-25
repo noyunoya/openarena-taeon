@@ -144,15 +144,15 @@ def room(said):
     point = lambda cls, x, y, z, **kw: ents.append((dict(classname=cls, origin='%d %d %d' % (x, y, z), **kw), []))
     point('info_player_deathmatch', cx, Y0 + 64, Z0 + 32, angle='90', spawnflags='1', nobots='1')
     point('weapon_shotgun', cx, Y0 + 184, Z0 + 16)
-    ax, ay = cx + 140, Y0 + 324                                  # the armor's plinth: eight sided like the tubes'
+    ax, ay = cx - 140, Y0 + 324                                  # the armor's plinth, across the hall from the terminal: eight sided like the tubes'
     world += decor.detail([prism(ax, ay, 46, Z0, Z0 + 8, BASE, TRIM),          # a low step round the foot
                            prism(ax, ay, 30, Z0 + 8, Z0 + 32, BASE, BASE),     # the waist
                            prism(ax, ay, 38, Z0 + 32, Z0 + 38, TRIM, 'demo/pad')])
     world += decor.detail(decor.hoop((ax, ay, Z0 + 8), 34, 34, 'z', 0, 3, 3, LAMP, sides=16))
     for dy in (-12, 12):                                        # and its power lead, run off to the wall
-        world += decor.detail([decor.strut((ax + 40, ay + dy, Z0 + 3), (X1 - 56, ay + dy * 2, Z0 + 3), 3, TRIM)])
-    point('item_armor_combat', cx + 140, Y0 + 324, Z0 + 54)
-    jump_world, jump_ents = lessons.jump_spot(box, said, cx + 140, Y0 + 248, Z0)
+        world += decor.detail([decor.strut((ax - 40, ay + dy, Z0 + 3), (X0 + 56, ay + dy * 2, Z0 + 3), 3, TRIM)])
+    point('item_armor_combat', cx - 140, Y0 + 324, Z0 + 54)
+    jump_world, jump_ents = lessons.jump_spot(box, said, cx - 140, Y0 + 248, Z0)
     world += jump_world
     ents += jump_ents
     for dx in (-72, -24, 24, 72):
@@ -232,6 +232,11 @@ def extras(brushes):
                       'origin': '%d %d %d' % (x, y, floor + 32)}, []))
     stand = int(decay.floor_at(brushes, 1024, 1590, 120))
     ents.append(({'classname': 'weapon_revolver', 'origin': '1024 1590 %d' % (stand + 24)}, []))
+    for dx in (-56, 56):                                                        # its rounds, either side
+        x = 1024 + dx
+        ents.append(({'classname': 'ammo_revolver', 'origin': '%d 1590 %d' % (x, int(decay.floor_at(brushes, x, 1590, 120)) + 24)}, []))
+    for x, y in ((-176, 72), (1024, 1520)):                                     # some more health out in the arena
+        ents.append(({'classname': 'item_health', 'origin': '%d %d %d' % (x, y, int(decay.floor_at(brushes, x, y, 120)) + 24)}, []))
     print('revolver floor', stand)
     floor = int(decay.floor_at(brushes, -236, 72, 120))
     ents.append(({'classname': 'func_button', 'angle': '-2', 'lip': '4', 'wait': '30', 'target': 'chaingun_release'},
@@ -392,27 +397,45 @@ def standing(name, out, dead=False, head_off=False):
     return shaders
 
 
-# ---- the Assassin's copy --------------------------------------------------------------------------
+# ---- the Assassin's way in -------------------------------------------------------------------------
 
-def assassin_copy(work, said):
-    """The same arena for the second fight of Tier 0, without the lessons: you start out in the arena itself.  Only
-    the map's entity list differs, so it is the built map with that list rewritten, and new bot routes for it."""
-    data = bytearray(open('%s/%s.bsp' % (work, MAP), 'rb').read())
-    at, size = struct.unpack_from('<2i', data, 8)
-    text = bytes(data[at:at + size]).rstrip(b'\0').decode('latin-1')
-    ents = re.findall(r'\{[^{}]*\}', text)
-    drop = ('"nobots" "1"', '"target" "goal"')                  # the start in the lesson room; the line said on the way in
-    kept = [e for e in ents if not any(d in e for d in drop)]
-    assert len(kept) < len(ents) and sum('info_player_deathmatch' in e for e in kept) >= 2, 'the arena needs its own starts'
-    said_at = (0, 0, 0)
-    for keys, _ in [({'classname': 'trigger_always', 'target': 'assassin'}, [])] + lessons.play('assassin', said, said_at, 3):
-        kept.append('{\n' + ''.join('"%s" "%s"\n' % kv for kv in keys.items()) + '}')
-    new = ('\n'.join(kept) + '\n').encode('latin-1') + b'\0'
-    struct.pack_into('<2i', data, 8, len(data), len(new))
-    path = '%s/demo_assassin.bsp' % work
-    open(path, 'wb').write(data + new)
-    subprocess.run([os.path.abspath('nr_dl/nr/mbspc.exe'), '-forcesidesvisible', '-bsp2aas', path, '-output', work],
-                   cwd=work, check=True, capture_output=True)
+def shaft(said):
+    """-> (world brushes, entities): the second fight of Tier 0 starts with a long drop down a lit tube into a portal,
+    which puts you out in the arena.  The fall gives the bot time to arrive; the line is said as you go through."""
+    cx, cy, r = (X0 + X1) // 2, (Y0 + Y1) // 2, 96
+    top = Z0 + 2000
+    wall = lambda x0, y0, x1, y1, face: box(x0, y0, Z0 - 16, x1, y1, top + 16, 'common/caulk', {face: WALL})
+    world = [wall(cx - r - 16, cy - r - 16, cx - r, cy + r + 16, 'x1'), wall(cx + r, cy - r - 16, cx + r + 16, cy + r + 16, 'x0'),
+             wall(cx - r, cy - r - 16, cx + r, cy - r, 'y1'), wall(cx - r, cy + r, cx + r, cy + r + 16, 'y0'),
+             box(cx - r, cy - r, Z0 - 16, cx + r, cy + r, Z0, 'common/caulk', {'z1': FLOOR}),
+             box(cx - r, cy - r, top, cx + r, cy + r, top + 16, 'common/caulk', {'z0': CEIL})]
+    ents, trim = [], []
+    for sx, sy in ((-1, -1), (-1, 1), (1, -1), (1, 1)):                      # ribs in the corners, so it reads as a tube
+        x, y = cx + sx * (r - 14), cy + sy * (r - 14)
+        world.append(prism(x, y, 20, Z0, top, TRIM, TRIM))
+    for n, z in enumerate(range(Z0 + 150, top - 120, 170)):                  # rings of light rushing past
+        trim += decor.hoop((cx, cy, z), r - 12, r - 12, 'z', 0, 7, 6, 'demo/glow' if n % 2 else LAMP, sides=16)
+        ents.append(({'classname': 'light', 'origin': '%d %d %d' % (cx, cy, z + 30), 'light': '150',
+                      '_color': '0.3 1 0.5' if n % 2 else '1 0.35 0.2'}, []))
+        side = 1 if n % 4 < 2 else -1
+        trim.append(spark(cx - side * (r - 8), cy + (-30 if n % 2 else 30), z + 80, 'demo/spark_a' if n % 2 else 'demo/spark_b'))
+    for dx, dy in ((r - 3, 0), (-r + 1, 0), (0, r - 3), (0, -r + 1)):        # lit seams running the whole way down
+        trim.append(box(cx + dx, cy + dy, Z0 + 24, cx + dx + 2, cy + dy + 2, top - 40, 'demo/glow'))
+    for x0, y0, x1, y1, face in ((-r + 2, -40, -r + 3, 40, 'x1'), (r - 3, -40, r - 2, 40, 'x0'),
+                                 (-40, -r + 2, 40, -r + 3, 'y1'), (-40, r - 3, 40, r - 2, 'y0')):      # energy streaming up past you
+        trim.append(box(cx + x0, cy + y0, Z0 + 4, cx + x1, cy + y1, top - 4, 'common/nodraw', {face: 'demo/warp'}))
+    trim.append(decor.fitted(box, cx - 80, cy - 80, Z0, cx + 80, cy + 80, Z0 + 2, 'demo/portal', 'common/nodraw', ('z1',)))
+    trim += decor.hoop((cx, cy, Z0 + 4), 84, 84, 'z', 0, 9, 6, 'demo/metal', sides=16)
+    for z in (Z0 + 24, Z0 + 90):
+        ents.append(({'classname': 'light', 'origin': '%d %d %d' % (cx, cy, z), 'light': '190', '_color': '1 0.45 0.15'}, []))
+    world += decor.detail(trim)
+    ents.append(({'classname': 'info_player_deathmatch', 'origin': '%d %d %d' % (cx, cy, top - 80), 'angle': '90',
+                  'spawnflags': '1', 'nobots': '1'}, []))
+    mouth = [box(cx - r, cy - r, Z0 + 4, cx + r, cy + r, Z0 + 120, 'common/trigger')]      # caught before you can hit the floor
+    ents.append(({'classname': 'trigger_teleport', 'target': 'into_arena'}, mouth))
+    ents.append(({'classname': 'trigger_multiple', 'target': 'assassin', 'wait': '-1'}, mouth))
+    ents += lessons.play('assassin', said, (cx, cy, Z0 + 140), .4)
+    return world, ents
 
 
 # ---- build -----------------------------------------------------------------------------------------
@@ -471,7 +494,33 @@ textures/common/lavacaulk
 }
 """
 
-SHADER = """textures/demo/tube_glass
+# (the leading lines matter: the game joins all shader files, and the one before can swallow our first line)
+SHADER = """
+// the demo's own
+
+textures/demo/warp
+{
+	surfaceparm nolightmap
+	surfaceparm nonsolid
+	surfaceparm trans
+	surfaceparm nomarks
+	cull none
+	{
+		map textures/demo/portal.tga
+		blendfunc add
+		tcMod scale 2 0.5
+		tcMod scroll 0.05 -1.8
+		rgbGen wave sin 0.55 0.15 0 0.6
+	}
+	{
+		map textures/demo/glass.tga
+		blendfunc add
+		tcMod scale 3 0.25
+		tcMod scroll -0.03 -3.2
+	}
+}
+
+textures/demo/tube_glass
 {
 	qer_trans 0.3
 	surfaceparm trans
@@ -568,44 +617,50 @@ def make(out_pk3):
     open(extra + '/scripts/demo_tutorial.shader', 'w').write(shaders + MISSING)
     said = lessons.voices(extra)
     for n, im in lessons.pictures().items(): im.save(extra + '/textures/demo/%s.tga' % n)
-    world, more = room(said)
-    world += decay.bulkheads(box) + decay.pit(box)
-    world += decay.rubble(prism, decay.solids([p for keys, prims in ents if keys['classname'] in ('worldspawn', 'func_group') for p in prims] + [brush(b) for b in world]))
-    portals, gadgets = extras(decay.solids([p for keys, prims in ents if keys['classname'] in ('worldspawn', 'func_group') for p in prims]))
-    world += portals
-    more += gadgets
-    floors = decay.solids([p for keys, prims in ents if keys['classname'] in ('worldspawn', 'func_group') for p in prims] + [brush(b) for b in world])
-    junk, fallen = decor.arena(box, prism, floors, decay.floor_at)
-    world += decor.detail(junk + decor.room(box, prism, X0, Y0, Z0, X1, Y1, Z1))
-    more += fallen
-    machine, lamps = decor.gate(box, spark, (X0 + X1) // 2, Y1, Z0, Z1)
-    world += decor.detail(machine)
-    more += lamps
-    scars, bodies = decor.ruin(box, X0, Y0, Z0, X1, Y1)
-    world += decor.detail(scars + decor.branding(box, X0, Y0, Z0, X1, Y1))
-    more += bodies
-    came, hum = decor.arrival(box, prism, spark, (X0 + X1) // 2, Y0 + 64, Z0, Y0)
-    world += decor.detail(came)
-    more += hum
-    ents[0][1].extend(brush(b) for b in world)
-    more.sort(key=lambda e: e[0]['classname'] != 'info_player_deathmatch')
-    text = ''
-    for keys, prims in ents[:1] + more + ents[1:]:          # our spawn comes first, so you start in the room
-        text += '{\n' + ''.join('"%s" "%s"\n' % kv for kv in keys.items()) + ''.join('{\n%s\n}\n' % p for p in prims) + '}\n'
-    path = '%s/%s.map' % (work, MAP)
-    open(path, 'w', newline='\n').write(text)
+    arena = ents
+    for name in (MAP, 'demo_assassin'):
+        ents = [(dict(keys), list(prims)) for keys, prims in arena]
+        world, more = shaft(said) if name != MAP else room(said)
+        world += decay.bulkheads(box) + decay.pit(box)
+        world += decay.rubble(prism, decay.solids([p for keys, prims in ents if keys['classname'] in ('worldspawn', 'func_group') for p in prims] + [brush(b) for b in world]))
+        portals, gadgets = extras(decay.solids([p for keys, prims in ents if keys['classname'] in ('worldspawn', 'func_group') for p in prims]))
+        world += portals
+        more += gadgets
+        floors = decay.solids([p for keys, prims in ents if keys['classname'] in ('worldspawn', 'func_group') for p in prims] + [brush(b) for b in world])
+        junk, fallen = decor.arena(box, prism, floors, decay.floor_at)
+        world += decor.detail(junk)
+        more += fallen
+        if name == MAP:                                         # the lesson room's own furnishings
+          world += decor.detail(decor.room(box, prism, X0, Y0, Z0, X1, Y1, Z1))
+          machine, lamps = decor.gate(box, spark, (X0 + X1) // 2, Y1, Z0, Z1)
+          world += decor.detail(machine)
+          more += lamps
+          scars, bodies = decor.ruin(box, X0, Y0, Z0, X1, Y1)
+          world += decor.detail(scars + decor.branding(box, X0, Y0, Z0, X1, Y1))
+          more += bodies
+          came, hum = decor.arrival(box, prism, spark, (X0 + X1) // 2, Y0 + 64, Z0, Y0)
+          world += decor.detail(came)
+          more += hum
+        ents[0][1].extend(brush(b) for b in world)
+        more.sort(key=lambda e: e[0]['classname'] != 'info_player_deathmatch')
+        text = ''
+        for keys, prims in ents[:1] + more + ents[1:]:          # our spawn comes first, so you start in the room
+            text += '{\n' + ''.join('"%s" "%s"\n' % kv for kv in keys.items()) + ''.join('{\n%s\n}\n' % p for p in prims) + '}\n'
+        path = '%s/%s.map' % (work, name)
+        open(path, 'w', newline='\n').write(text)
 
-    q3map2 = [os.path.abspath('nr_dl/nr/q3map2.exe'), '-game', 'quake3', '-fs_basepath', DEMO.rstrip('/'), '-fs_game', 'baseoa', '-fs_pakpath', extra]
+        q3map2 = [os.path.abspath('nr_dl/nr/q3map2.exe'), '-game', 'quake3', '-fs_basepath', DEMO.rstrip('/'), '-fs_game', 'baseoa', '-fs_pakpath', extra]
+        bsp = '%s/%s.bsp' % (work, name)
+        for step, args in (('meta', ['-meta', path]), ('vis', ['-vis', '-saveprt', bsp]),
+                           ('light', ['-light', '-fast', '-dirty', '-filter', '-patchshadows', '-bounce', '2', '-gamma', '1.5', '-samples', '2', bsp])):
+            with open('%s/%s_%s.log' % (work, name, step), 'w') as log:
+                subprocess.run(q3map2 + args, stdout=log, stderr=log, check=True)
+        assert 'leaked' not in open('%s/%s_meta.log' % (work, name)).read(), 'the map leaks'
+        subprocess.run([os.path.abspath('nr_dl/nr/mbspc.exe'), '-forcesidesvisible', '-bsp2aas', bsp, '-output', work],
+                       cwd=work, check=True, capture_output=True)
+
+
     bsp = '%s/%s.bsp' % (work, MAP)
-    for step, args in (('meta', ['-meta', path]), ('vis', ['-vis', '-saveprt', bsp]),
-                       ('light', ['-light', '-fast', '-dirty', '-filter', '-patchshadows', '-bounce', '2', '-gamma', '1.5', '-samples', '2', bsp])):
-        with open('%s/%s.log' % (work, step), 'w') as log:
-            subprocess.run(q3map2 + args, stdout=log, stderr=log, check=True)
-    assert 'leaked' not in open(work + '/meta.log').read(), 'the map leaks'
-    subprocess.run([os.path.abspath('nr_dl/nr/mbspc.exe'), '-forcesidesvisible', '-bsp2aas', bsp, '-output', work],
-                   cwd=work, check=True, capture_output=True)
-
-    assassin_copy(work, said)
 
     with zipfile.ZipFile(out_pk3, 'w', zipfile.ZIP_DEFLATED) as out:
         out.write(bsp, 'maps/%s.bsp' % MAP)

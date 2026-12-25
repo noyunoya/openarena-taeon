@@ -139,7 +139,7 @@ def jump_spot(box, said, x, y, floor):
     """-> (world brushes, entities): the marked place to jump for the armour.  Only whoever steps on it is told,
     so your opponent crossing it does not use it up."""
     world = [decal(box, x - 32, y - 32, floor, x + 32, y + 32, floor + 1, 'z1', 'demo/marker')]
-    ents = [({'classname': 'trigger_multiple', 'target': 'jump', 'wait': '8'}, [box(x - 32, y - 32, floor, x + 32, y + 32, floor + 48, 'common/trigger')])]
+    ents = [({'classname': 'trigger_multiple', 'target': 'jump', 'wait': '-1'}, [box(x - 32, y - 32, floor, x + 32, y + 32, floor + 48, 'common/trigger')])]
     return world, ents + play('jump', said, (x, y, floor + 64), .1, private=True)
 
 

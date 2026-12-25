@@ -1,6 +1,7 @@
 """MetalHeart's guns for the OpenArena demo: our game code plus their models, icons and sounds, in one pk3.
    python -I tools/make_mhguns.py [out.pk3]        (default: the demo's baseoa/zz_mhguns.pk3)
 Models are Geartrooper's (CC BY-NC), sounds Q009's (CC BY-SA); see CREDITS.md."""
+import math
 import os, re, sys, glob, math, shutil, zipfile, subprocess
 from PIL import Image, ImageDraw, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -166,6 +167,35 @@ def icon(corners, skin):
     return rim.resize((64, 64), Image.LANCZOS)
 
 
+def six(poly, oval):
+    """a cylinder seen end on, its six chambers"""
+    oval((36, 44, 92, 100))
+    for k in range(6):
+        x, y = 64 + 17 * math.cos(k * math.tau / 6), 72 + 17 * math.sin(k * math.tau / 6)
+        oval((x - 7, y - 7, x + 7, y + 7), 0)
+    oval((60, 68, 68, 76), 0)
+
+
+def ammo_box(work):
+    """the Revolver's ammo: OpenArena's crate with its own emblem and light (tools/make_oa_ammo.py)"""
+    import make_oa_ammo as a
+    crate, plate, colour = 'models/powerups/ammo/t_revolver', 'models/powerups/ammo/t_revolver2', (232, 214, 150)
+    os.makedirs(os.path.join(work, 'models/powerups/ammo'), exist_ok=True)
+    os.makedirs(os.path.join(work, 'icons'), exist_ok=True)
+    os.makedirs(os.path.join(work, 'scripts'), exist_ok=True)
+    box = a.renamed(a.m.read(a.BOX), {'models/powerups/ammo/machammo': crate, 'models/powerups/ammo/machammo2': plate})
+    open(os.path.join(work, 'models/powerups/ammo/revolveram.md3'), 'wb').write(box)
+    flat, cut = a.emblem(colour, six)
+    flat.save(os.path.join(work, plate + '.tga'))
+    cut.save(os.path.join(work, 'icons/icona_revolver.tga'))
+    glow = ' '.join('%.2f' % (c / 255) for c in colour)
+    open(os.path.join(work, 'scripts/zz_revolver_ammo.shader'), 'w').write(
+        '%s\n{\n\t{\n\t\tmap models/powerups/ammo/ammobox.tga\n\t\trgbGen lightingDiffuse\n\t}\n'
+        '\t{\n\t\tmap models/powerups/ammo/ammolights.tga\n\t\tblendfunc blend\n\t\trgbGen const ( %s )\n'
+        '\t\talphaGen wave sawtooth 0 1 0 1\n\t}\n}\n\n%s\n{\n\t{\n\t\tmap %s.tga\n\t\trgbGen identity\n\t}\n}\n'
+        % (crate, glow, plate, plate))
+
+
 def build(out):
     shutil.rmtree(WORK, ignore_errors=True); os.makedirs(WORK)
     ffmpeg = glob.glob(os.path.join(ROOT, 'dl_ffmpeg', '**', 'ffmpeg.exe'), recursive=True)[0]
@@ -198,6 +228,7 @@ def build(out):
         s = os.path.join(WORK, 'sound', 'weapons', name); os.makedirs(s)
         subprocess.run([ffmpeg, '-y', '-loglevel', 'error', '-i', MH + 'sounds/' + sound, '-ac', '1', '-ar', '22050',
                         '-c:a', 'pcm_s16le', '-fflags', '+bitexact', os.path.join(s, 'fire.wav')], check=True)
+    ammo_box(WORK)
     code = os.path.join(ROOT, 'work', 'oa_build', 'code.pk3')
     build_oa_game.build(code)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:

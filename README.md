@@ -5,8 +5,7 @@ Freedoomguy, and an Android build you can add your own files to.
 
 **Heads up:** the demo only has Tier 0 (the tutorial) and Tier 1 for now.
 
-New in 0.1.0: an **early version of the Expansion, Temple Of Notre Dame**, comes with the data. In the app open
-Get custom content, then press Play > EntityPlus. It has its own menu. Its textures, secrets and cutscenes are not
+New in 0.1.0: an **early version of the Expansion, Temple Of Notre Dame**, comes with the game: press EXPANSION on the main menu. It has its own menu. Its textures, secrets and cutscenes are not
 finished, and it has not been tried on a phone yet.
 
 This repository holds the build scripts, our changes to other projects' source, and Freedoomguy. It holds **no game

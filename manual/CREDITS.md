@@ -33,3 +33,5 @@
 - z_q3dm6ish_campgrounds.pk3: OpenArena's q3dm6ish (GPL) re-textured with OpenArena's own gothic materials, with banners, lamps and a painting of Chthon drawn from LibreQuake's model (BSD) (tools/make_q3dm6.py).
 
 - zz_openquartz.pk3: the OpenQuartz fighter, Mercenary and team looks. Artwork and player sounds from OpenQuartz (GPL, https://sourceforge.net/projects/openquartz/, see docs/openquartz/ in the pack), model set prepared by Noyun; team skins repainted by us; animations from LibreQuake (BSD).
+
+- zz_blastphemer.pk3: the Blastphemer and Tainted fighters. Player sounds from Blasphemer (https://github.com/Blasphemer/blasphemer, BSD 3-Clause per its README); model set prepared by Noyun, after Blasphemer's hero; animations posed by us after Blasphemer's player sprites (tools/blas_anims.py).

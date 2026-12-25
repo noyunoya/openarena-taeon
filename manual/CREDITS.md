@@ -23,3 +23,13 @@
 - IronSnout (visor, green): IronSnout X10K by John 'geartrooper' Siar (CC-BY 3.0), visor modification by Megagun, repaint by memorix, Mr. Fixit animations (CC-BY-NC 3.0). Non-commercial only.
 - Arena pictures: taken in the game. The maps are OpenArena's and its community's (GPL); The Deck's layout is after Epic Games' DM-Deck16 as remade for Garry's Mod; the Temple is EntityPlus's example map by Eraser and contributors. Weapon and item icons: OpenArena (GPL), Cube MetalHeart (CC BY-NC) and our own.
 - Chthon: the model and skin from LibreQuake (progs/boss.mdl, BSD 3-Clause). The VISR under the flames is OpenArena's IronSnout with our visor edit (GPL).
+
+- zz_temple_outpost.pk3: the Temple's Plasma Pistol and Taeon Gun (models, pictures, sounds) from Outpost, a Quake III mod from 2003 that was never finished, by the Outpost authors. Not ours; tools/make_temple_outpost.py takes them out.
+
+- zz_machinegun07.pk3: the machinegun's body, barrel and skin from OpenArena 0.7.0 (GPL), weathered and bloodied by us, with an ammo belt of our own (tools/make_machinegun.py).
+
+- zz_grenadelauncher06.pk3: the grenade launcher's body and skin from OpenArena 0.6.0 (GPL), with a drum, muzzle and rail of our own (tools/make_grenadelauncher.py).
+
+- z_q3dm6ish_campgrounds.pk3: OpenArena's q3dm6ish (GPL) re-textured with OpenArena's own gothic materials, with banners, lamps and a painting of Chthon drawn from LibreQuake's model (BSD) (tools/make_q3dm6.py).
+
+- zz_openquartz.pk3: the OpenQuartz fighter, Mercenary and team looks. Artwork and player sounds from OpenQuartz (GPL, https://sourceforge.net/projects/openquartz/, see docs/openquartz/ in the pack), model set prepared by Noyun; team skins repainted by us; animations from LibreQuake (BSD).

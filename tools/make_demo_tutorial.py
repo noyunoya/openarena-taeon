@@ -392,6 +392,29 @@ def standing(name, out, dead=False, head_off=False):
     return shaders
 
 
+# ---- the Assassin's copy --------------------------------------------------------------------------
+
+def assassin_copy(work, said):
+    """The same arena for the second fight of Tier 0, without the lessons: you start out in the arena itself.  Only
+    the map's entity list differs, so it is the built map with that list rewritten, and new bot routes for it."""
+    data = bytearray(open('%s/%s.bsp' % (work, MAP), 'rb').read())
+    at, size = struct.unpack_from('<2i', data, 8)
+    text = bytes(data[at:at + size]).rstrip(b'\0').decode('latin-1')
+    ents = re.findall(r'\{[^{}]*\}', text)
+    drop = ('"nobots" "1"', '"target" "goal"')                  # the start in the lesson room; the line said on the way in
+    kept = [e for e in ents if not any(d in e for d in drop)]
+    assert len(kept) < len(ents) and sum('info_player_deathmatch' in e for e in kept) >= 2, 'the arena needs its own starts'
+    said_at = (0, 0, 0)
+    for keys, _ in [({'classname': 'trigger_always', 'target': 'assassin'}, [])] + lessons.play('assassin', said, said_at, 3):
+        kept.append('{\n' + ''.join('"%s" "%s"\n' % kv for kv in keys.items()) + '}')
+    new = ('\n'.join(kept) + '\n').encode('latin-1') + b'\0'
+    struct.pack_into('<2i', data, 8, len(data), len(new))
+    path = '%s/demo_assassin.bsp' % work
+    open(path, 'wb').write(data + new)
+    subprocess.run([os.path.abspath('nr_dl/nr/mbspc.exe'), '-forcesidesvisible', '-bsp2aas', path, '-output', work],
+                   cwd=work, check=True, capture_output=True)
+
+
 # ---- build -----------------------------------------------------------------------------------------
 
 def pictures():
@@ -582,6 +605,8 @@ def make(out_pk3):
     subprocess.run([os.path.abspath('nr_dl/nr/mbspc.exe'), '-forcesidesvisible', '-bsp2aas', bsp, '-output', work],
                    cwd=work, check=True, capture_output=True)
 
+    assassin_copy(work, said)
+
     with zipfile.ZipFile(out_pk3, 'w', zipfile.ZIP_DEFLATED) as out:
         out.write(bsp, 'maps/%s.bsp' % MAP)
         out.write('%s/%s.aas' % (work, MAP), 'maps/%s.aas' % MAP)
@@ -594,4 +619,9 @@ def make(out_pk3):
                 if not i.is_dir(): out.writestr(i.filename, src.read(i))
         shot = io.BytesIO()                                   # our own picture of the arena, for the menus
         Image.open('tools/demo_tutorial_shot.jpg').convert('RGB').resize((512, 512), Image.LANCZOS).save(shot, 'TGA')
-        out.writestr('levelshots/%s.tga' % MAP, shot.getvalue())
+        room_shot = io.BytesIO()                              # Khrome's fight shows the lesson room, the Assassin's the arena
+        Image.open('tools/demo_room_shot.jpg').convert('RGB').resize((512, 512), Image.LANCZOS).save(room_shot, 'TGA')
+        out.writestr('levelshots/%s.tga' % MAP, room_shot.getvalue())
+        out.writestr('levelshots/demo_assassin.tga', shot.getvalue())
+        out.write('%s/demo_assassin.bsp' % work, 'maps/demo_assassin.bsp')
+        out.write('%s/demo_assassin.aas' % work, 'maps/demo_assassin.aas')

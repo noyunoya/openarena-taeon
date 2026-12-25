@@ -45,7 +45,8 @@ LESSONS = {
     'welcome': [('Welcome to Open Arena.', 'WELCOME TO OPENARENA', A),
                 ('Walk over an item to pick it up.', 'Walk over an item\\nto pick it up', F),
                 ('Shoot the target on the left to open the door.', 'Shoot the target on the left\\nto open the door', F)],
-    'goal': [('Hunt down the Assassin to win this arena.', 'Hunt down the Assassin\nto win this arena!', F)],
+    'goal': [('Hunt down Khrome to win this arena.', 'Hunt down Khrome\nto win this arena!', F)],
+    'assassin': [('Hunt down the Assassin to win this arena.', 'Hunt down the Assassin\nto win this arena!', F)],
     'gladiator': [("The Gladiators goal is to get the most frags or kills.", "The Gladiator's goal is to get the most\\nfrags or kills to win the match", F)],
     'jump': [('Jump here to reach the armor.', 'Jump here to reach the armor', F)],
 }
@@ -53,7 +54,7 @@ LESSONS = {
 
 # the user's own takes, by their file names, for the lines they stand in for
 TAKES = {'welcome0': 'welcometoOA', 'welcome1': 'walkoveranitem', 'welcome2': 'shootthetargetonthelefttoopenthedoor',
-         'gladiator0': 'gladiatorsgoal', 'jump0': 'jumphere', 'goal0': 'huntdownassassin'}
+         'gladiator0': 'gladiatorsgoal', 'jump0': 'jumphere', 'goal0': 'huntdownkhrome', 'assassin0': 'huntdownassassin'}
 
 
 def voices(out):

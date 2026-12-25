@@ -1924,6 +1924,37 @@ index 7d66073..54a6b9c 100644
  }
  
  
+diff --git a/code/q3_ui/ui_gameinfo.c b/code/q3_ui/ui_gameinfo.c
+index 4c6d4d4..6214998 100644
+--- a/code/q3_ui/ui_gameinfo.c
++++ b/code/q3_ui/ui_gameinfo.c
+@@ -578,6 +578,10 @@ int UI_TierCompleted( int levelWon ) {
+ 		if( levelWon == atoi( Info_ValueForKey( info, "num" ) ) ) {
+ 			return 0;
+ 		}
++		info = UI_GetSpecialArenaInfo( "warmup" );
++		if( info && levelWon == atoi( Info_ValueForKey( info, "num" ) ) ) {
++			return -1;		// half of Tier 0: the tier is won with the fight after it
++		}
+ 		info = UI_GetSpecialArenaInfo( "final" );
+ 		if( !info || levelWon == atoi( Info_ValueForKey( info, "num" ) ) ) {
+ 			return tier + 1;
+@@ -668,6 +672,15 @@ int UI_GetCurrentGame( void ) {
+ 		level = atoi( Info_ValueForKey( info, "num" ) );
+ 		UI_GetBestScore( level, &rank, &skill );
+ 		if ( !rank || rank > 1 ) {
++			// Tier 0 opens with the warm-up fight, if there is one and it is still to be won
++			const char *warmup = UI_GetSpecialArenaInfo( "warmup" );
++			if( warmup ) {
++				int first = atoi( Info_ValueForKey( warmup, "num" ) );
++				UI_GetBestScore( first, &rank, &skill );
++				if ( !rank || rank > 1 ) {
++					return first;
++				}
++			}
+ 			return level;
+ 		}
+ 	}
 diff --git a/code/q3_ui/ui_local.h b/code/q3_ui/ui_local.h
 index 0ba5512..3f263c5 100644
 --- a/code/q3_ui/ui_local.h
@@ -2385,15 +2416,29 @@ index cdbb385..7e85e82 100644
  	menu_in_sound	= trap_S_RegisterSound( "sound/misc/menu1.wav", qfalse );
  	menu_move_sound	= trap_S_RegisterSound( "sound/misc/menu2.wav", qfalse );
 diff --git a/code/q3_ui/ui_sparena.c b/code/q3_ui/ui_sparena.c
-index 157670e..88db282 100644
+index 157670e..7cb5996 100644
 --- a/code/q3_ui/ui_sparena.c
 +++ b/code/q3_ui/ui_sparena.c
-@@ -46,5 +46,15 @@ void UI_SPArena_Start( const char *arenaInfo ) {
+@@ -36,9 +36,12 @@ void UI_SPArena_Start( const char *arenaInfo ) {
+ 	level = atoi( Info_ValueForKey( arenaInfo, "num" ) );
+ 	txt = Info_ValueForKey( arenaInfo, "special" );
+ 	if( txt[0] ) {
+-		if( Q_stricmp( txt, "training" ) == 0 ) {
++		if( Q_stricmp( txt, "warmup" ) == 0 ) {
+ 			level = -4;
+ 		}
++		else if( Q_stricmp( txt, "training" ) == 0 ) {
++			level = UI_GetSpecialArenaInfo( "warmup" ) ? -3 : -4;		// Tier 0's second picture
++		}
+ 		else if( Q_stricmp( txt, "final" ) == 0 ) {
+ 			level = UI_GetNumSPTiers() * ARENAS_PER_TIER;
+ 		}
+@@ -46,5 +49,15 @@ void UI_SPArena_Start( const char *arenaInfo ) {
  	trap_Cvar_SetValue( "ui_spSelection", level );
  
  	map = Info_ValueForKey( arenaInfo, "map" );
 +	// the first fight opens on its Tier 0 screen, which hands over to the map when it ends or is skipped
-+	if( level == -4 ) {
++	if( Q_stricmp( txt, "training" ) == 0 ) {
 +		fileHandle_t	video;
 +		if( trap_FS_FOpenFile( "video/tier0.RoQ", &video, FS_READ ) > 0 ) {
 +			trap_FS_FCloseFile( video );
@@ -2404,6 +2449,106 @@ index 157670e..88db282 100644
 +	}
  	trap_Cmd_ExecuteText( EXEC_APPEND, va( "spmap %s\n", map ) );
  }
+diff --git a/code/q3_ui/ui_splevel.c b/code/q3_ui/ui_splevel.c
+index beee559..5aff0e1 100644
+--- a/code/q3_ui/ui_splevel.c
++++ b/code/q3_ui/ui_splevel.c
+@@ -261,7 +261,10 @@ static void UI_SPLevelMenu_SetMenuItems( void ) {
+ 		selectedArena = 0;
+ 	}
+ 
+-	if( selectedArenaSet == trainingTier || selectedArenaSet == finalTier ) {
++	if( selectedArenaSet == finalTier ) {
++		selectedArena = 0;
++	}
++	if( selectedArenaSet == trainingTier && ( selectedArena < 0 || selectedArena > ( UI_GetSpecialArenaInfo( "warmup" ) ? 1 : 0 ) ) ) {
+ 		selectedArena = 0;
+ 	}
+ 
+@@ -269,7 +272,28 @@ static void UI_SPLevelMenu_SetMenuItems( void ) {
+ 		trap_Cvar_SetValue( "ui_spSelection", selectedArenaSet * ARENAS_PER_TIER + selectedArena );
+ 	}
+ 
+-	if( selectedArenaSet == trainingTier ) {
++	if( selectedArenaSet == trainingTier && UI_GetSpecialArenaInfo( "warmup" ) ) {
++		// Tier 0 is two fights: the warm-up, then the tutorial
++		for( n = 0; n < 2; n++ ) {
++			arenaInfo = UI_GetSpecialArenaInfo( n ? "training" : "warmup" );
++			level = atoi( Info_ValueForKey( arenaInfo, "num" ) );
++			UI_SPLevelMenu_SetMenuArena( n, level, arenaInfo );
++			if( selectedArena == n ) {
++				levelMenuInfo.selectedArenaInfo = arenaInfo;
++			}
++			levelMenuInfo.item_maps[n].generic.x = 188 + n * 136;
++			Bitmap_Init( &levelMenuInfo.item_maps[n] );
++			levelMenuInfo.item_maps[n].generic.bottom += 32;
++		}
++		levelMenuInfo.numMaps = 2;
++
++		for( n = 2; n < 4; n++ ) {
++			levelMenuInfo.item_maps[n].generic.flags |= QMF_INACTIVE;
++			levelMenuInfo.levelPicNames[n][0] = 0;
++			levelMenuInfo.item_maps[n].shader = 0;
++		}
++	}
++	else if( selectedArenaSet == trainingTier ) {
+ 		arenaInfo = UI_GetSpecialArenaInfo( "training" );
+ 		level = atoi( Info_ValueForKey( arenaInfo, "num" ) );
+ 		UI_SPLevelMenu_SetMenuArena( 0, level, arenaInfo );
+@@ -393,12 +417,17 @@ static void UI_SPLevelMenu_LevelEvent( void* ptr, int notification ) {
+ 		return;
+ 	}
+ 
+-	if ( selectedArenaSet == trainingTier || selectedArenaSet == finalTier ) {
++	if ( selectedArenaSet == finalTier || ( selectedArenaSet == trainingTier && !UI_GetSpecialArenaInfo( "warmup" ) ) ) {
+ 		return;
+ 	}
+ 
+ 	selectedArena = ((menucommon_s*)ptr)->id - ID_PICTURE0;
+-	levelMenuInfo.selectedArenaInfo = UI_GetArenaInfoByNumber( selectedArenaSet * ARENAS_PER_TIER + selectedArena );
++	if( selectedArenaSet == trainingTier ) {
++		levelMenuInfo.selectedArenaInfo = UI_GetSpecialArenaInfo( selectedArena ? "training" : "warmup" );
++	}
++	else {
++		levelMenuInfo.selectedArenaInfo = UI_GetArenaInfoByNumber( selectedArenaSet * ARENAS_PER_TIER + selectedArena );
++	}
+ 	UI_SPLevelMenu_SetBots();
+ 
+ 	trap_Cvar_SetValue( "ui_spSelection", selectedArenaSet * ARENAS_PER_TIER + selectedArena );
+@@ -921,8 +950,14 @@ static void UI_SPLevelMenu_Init( void ) {
+ 	trap_Cvar_VariableStringBuffer( "ui_spSelection", buf, sizeof(buf) );
+ 	if( *buf ) {
+ 		n = atoi( buf );
+-		selectedArenaSet = n / ARENAS_PER_TIER;
+-		selectedArena = n % ARENAS_PER_TIER;
++		if( n < 0 ) {				// Tier 0 counts from -4
++			selectedArenaSet = -1;
++			selectedArena = n + ARENAS_PER_TIER;
++		}
++		else {
++			selectedArenaSet = n / ARENAS_PER_TIER;
++			selectedArena = n % ARENAS_PER_TIER;
++		}
+ 	}
+ 	else {
+ 		selectedArenaSet = currentSet;
+@@ -974,10 +1009,15 @@ void UI_SPLevelMenu( void ) {
+ 		}
+ 	}
+ 
+-	if( level == trainingLevel ) {
++	arenaInfo = UI_GetSpecialArenaInfo( "warmup" );
++	if( arenaInfo && level == atoi( Info_ValueForKey( arenaInfo, "num" ) ) ) {
+ 		currentSet = -1;
+ 		currentGame = 0;
+ 	}
++	else if( level == trainingLevel ) {
++		currentSet = -1;
++		currentGame = arenaInfo ? 1 : 0;
++	}
+ 	else {
+ 		currentSet = level / ARENAS_PER_TIER;
+ 		currentGame = level % ARENAS_PER_TIER;
 diff --git a/code/q3_ui/ui_sppostgame.c b/code/q3_ui/ui_sppostgame.c
 index a96871a..67a71c9 100644
 --- a/code/q3_ui/ui_sppostgame.c

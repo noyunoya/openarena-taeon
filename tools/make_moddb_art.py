@@ -39,12 +39,14 @@ logo.alpha_composite(mark, (512 - mark.width // 2, 40))
 logo.alpha_composite(word, (512 - word.width // 2, 490))
 glowing(logo).crop((36, 36, 36 + 1024, 36 + 640)).save('work/moddb/logo.png')
 
-# the header: emblem left, name beside it
-W, H = 1920, 480
-head = back.resize((W, W), Image.LANCZOS).crop((0, 700, W, 700 + H)).convert('RGBA')
-mark, word = glowing(fit(emblem, 520, 330)), glowing(fit(name, 1150, 160), size=12)
-head.alpha_composite(mark, (90, (H - mark.height) // 2))
-head.alpha_composite(word, (670, (H - word.height) // 2))
+# the header.  ModDB does not scale it: it shows the top left 950x175 as they are, and its title bar and tabs lie over
+# everything below about y=75, so the emblem and name sit in the strip above that
+W, H = 950, 175
+head = back.resize((W, W), Image.LANCZOS).crop((0, 560, W, 560 + H)).convert('RGBA')
+mark, word = glowing(fit(emblem, 130, 62), size=5), glowing(fit(name, 560, 50), size=5)
+left = (W - mark.width - word.width - 8) // 2
+head.alpha_composite(mark, (left, 38 - mark.height // 2))
+head.alpha_composite(word, (left + mark.width + 8, 38 - word.height // 2))
 head.convert('RGB').save('work/moddb/header.png')
 
 # one sheet to look at them together

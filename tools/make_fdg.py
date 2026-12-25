@@ -5,7 +5,7 @@ OpenArena player models: the animations are posed here, from the rig, piece by p
    rangeropen       default, red, blue (the zombies)
    wrack            default
    python -I tools/make_fdg.py          -> work/fdg/zz_freedoomguy.pk3 and work/fdg/zz_libreranger.pk3"""
-import io, json, math, os, struct, sys, wave, zipfile
+import glob, io, json, math, os, struct, subprocess, sys, tempfile, wave, zipfile
 sys.path.append('C:/Program Files (x86)/Steam/steamapps/common/Blender/5.2/python/lib/site-packages')   # numpy
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -425,6 +425,23 @@ def skin_of(folder, skin):
     return out
 
 
+# the game's name for a sound -> LibreQuake's (Quake has no taunt: a sharp breath stands in)
+VOICE = {'pain25_1': 'pain1', 'pain50_1': 'pain2', 'pain75_1': 'pain3', 'pain100_1': 'pain4', 'death1': 'death1', 'death2': 'death2',
+         'death3': 'death3', 'jump1': 'plyrjmp8', 'fall1': 'land2', 'falling1': 'death4', 'gasp': 'gasp1', 'drown': 'drown1',
+         'taunt': 'gasp2'}
+
+
+def librequake_voice(pack, model, pitch):
+    ffmpeg = glob.glob('dl_ffmpeg/**/ffmpeg.exe', recursive=True)[0]
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, theirs in VOICE.items():
+            out = os.path.join(tmp, name + '.wav')
+            deeper = 'asetrate=%d,' % int(22050 * pitch) if pitch != 1 else ''
+            subprocess.run([ffmpeg, '-v', 'error', '-y', '-i', 'ep_assets/librequake/sound/%s.wav' % theirs, '-af',
+                            'aresample=22050,%saresample=22050' % deeper, '-ac', '1', '-acodec', 'pcm_s16le', out], check=True)
+            pack.write(out, 'sound/player/%s/%s.wav' % (model, name))
+
+
 def build(pack, model='freedoomguy'):
     folder, glb, skins = MODELS[model]
     dest = 'models/players/%s/' % model
@@ -490,7 +507,9 @@ def build(pack, model='freedoomguy'):
         out = io.BytesIO(); icon.save(out, 'TGA')
         pack.writestr(dest + 'icon_%s.tga' % skin, out.getvalue())
 
-    if model == 'freedoomguy':                              # the Rangers speak with the game's own stand-in voice
+    if model != 'freedoomguy':                              # the Rangers speak with LibreQuake's player voice
+        librequake_voice(pack, model, 0.86 if model == 'wrack' else 1.0)          # Wrack's, a little deeper
+    if model == 'freedoomguy':
         for name, lump in (('pain25_1', 'DSPLPAIN'), ('pain50_1', 'DSPLPAIN'), ('pain75_1', 'DSPLPAIN'), ('pain100_1', 'DSPLPAIN'),
                            ('death1', 'DSPLDETH'), ('death2', 'DSPLDETH'), ('death3', 'DSPDIEHI'),
                            ('jump1', 'DSOOF'), ('fall1', 'DSOOF'), ('falling1', 'DSPDIEHI'), ('gasp', 'DSOOF'), ('drown', 'DSPDIEHI'), ('taunt', 'DSOOF')):

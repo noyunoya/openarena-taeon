@@ -5,7 +5,7 @@ import array, glob, os, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_demo_intro as intro
 
-SOURCE = 'work/cinematic/Tier0_fog_voiced.mp4'
+SOURCE = 'work/cinematic/Tier0_q3.mp4'                # work/intro_polish.py
 OUT = 'ep_dist/demo/tier0.roq'
 
 if __name__ == '__main__':

@@ -1105,7 +1105,7 @@ index e58ef91..3a0e748 100644
  				break;
  			}
 diff --git a/code/game/g_cmds.c b/code/game/g_cmds.c
-index 3a14e51..3172acf 100644
+index 3a14e51..aed47c3 100644
 --- a/code/game/g_cmds.c
 +++ b/code/game/g_cmds.c
 @@ -443,8 +443,8 @@ void Cmd_Give_f (gentity_t *ent)
@@ -1119,7 +1119,31 @@ index 3a14e51..3172acf 100644
  		if (!give_all)
  			return;
  	}
-@@ -2159,6 +2159,29 @@ void Cmd_GetMappage_f( gentity_t *ent ) {
+@@ -651,6 +651,23 @@ void Cmd_TeamTask_f( gentity_t *ent ) {
+ 
+ 
+ 
++/*
++=================
++Cmd_Die_f
++
++Like "kill", but the body stays whole, so a death animation can be looked at (kill always gibs)
++=================
++*/
++static void Cmd_Die_f( gentity_t *ent ) {
++	if ( ent->client->sess.sessionTeam == TEAM_SPECTATOR || ent->client->isEliminated ) {
++		return;
++	}
++	ent->flags &= ~FL_GODMODE;
++	ent->client->ps.stats[STAT_HEALTH] = ent->health = 0;
++	player_die( ent, ent, ent, 1, MOD_UNKNOWN );		// MOD_SUICIDE always gibs
++}
++
++
+ /*
+ =================
+ Cmd_Kill_f
+@@ -2159,6 +2176,29 @@ void Cmd_GetMappage_f( gentity_t *ent ) {
  	trap_SendServerCommand( ent-g_entities, string );
  }
  
@@ -1149,7 +1173,7 @@ index 3a14e51..3172acf 100644
  //KK-OAX This is the table that ClientCommands runs the console entry against. 
  commands_t cmds[ ] = 
  {
-@@ -2188,6 +2211,7 @@ commands_t cmds[ ] =
+@@ -2188,6 +2228,7 @@ commands_t cmds[ ] =
    { "mt", CMD_MESSAGE|CMD_INTERMISSION, Cmd_PrivateMessage_f },
    { "a", CMD_MESSAGE|CMD_INTERMISSION, Cmd_AdminMessage_f },*/
  
@@ -1157,6 +1181,14 @@ index 3a14e51..3172acf 100644
    { "score", CMD_INTERMISSION, Cmd_Score_f },
    { "acc", CMD_INTERMISSION, Cmd_Acc_f},
  
+@@ -2200,6 +2241,7 @@ commands_t cmds[ ] =
+   { "noclip", CMD_CHEAT, Cmd_Noclip_f },
+ 
+   { "kill", CMD_TEAM|CMD_LIVING, Cmd_Kill_f },
++  { "die", CMD_CHEAT|CMD_TEAM|CMD_LIVING, Cmd_Die_f },
+   { "where", 0, Cmd_Where_f },
+ 
+   // game commands
 diff --git a/code/game/g_combat.c b/code/game/g_combat.c
 index 8c61944..689ac29 100644
 --- a/code/game/g_combat.c

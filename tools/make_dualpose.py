@@ -13,7 +13,7 @@ TORSO_STAND = 11                                            # its line in animat
 # (degrees to square the torso up, where its own middle then lies), measured by how well it matches its mirror image.
 TURN = {'sarge': (55, -3.0), 'oa_zombie': (55, -3.0), 'flisk': (29, -3.0), 'major': (15, -1.0), 'ironvisor': (28, -0.4),
         'krusade': (28, -0.4), 'ironranger': (30, -1.0), 'ironsnout': (30, -1.0), 'sergei': (-60, 0.0), 'xan': (30, -0.3),
-        'assassin': (20, 0.0), 'freedoomguy': (22, 0.0), 'beret': (55, 0.0), 'oa_cyberliz': (17, -2.3)}
+        'assassin': (20, 0.0), 'freedoomguy': (22, 0.0), 'libreranger': (22, 0.0), 'rangeropen': (22, 0.0), 'wrack': (22, 0.0), 'beret': (55, 0.0), 'oa_cyberliz': (17, -2.3)}
 
 
 def turned(p, degrees):

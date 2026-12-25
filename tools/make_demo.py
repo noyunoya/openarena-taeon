@@ -36,7 +36,7 @@ TIER1 = [('dm3ish', 'Abandoned Station', 'skelebot smarine', 10),
          ('demo_deck', 'The Deck', 'xan', 15)]
 # names the game's own bot list lacks
 BOTS = "".join('{\nname %s\nmodel %s\naifile bots/%s_c.c\n}\n' % bot for bot in
-               (('Khrome', 'skelebot/metal', 'grunt'), ('SMarine', 'smarine', 'grunt'), ('Slammer', 'sergei', 'sergei'), ('Xan', 'xan', 'sergei')))
+               (('Khrome', 'skelebot/khrome', 'grunt'), ('SMarine', 'smarine', 'grunt'), ('Slammer', 'sergei', 'sergei'), ('Xan', 'xan', 'sergei')))
 
 # the single player ladder; "training" makes the entry Quake III's tier 0
 LADDER = """{
@@ -142,7 +142,11 @@ if __name__ == '__main__':
     subprocess.run([sys.executable, '-I', 'tools/make_leth.py'], check=True)                          # Leth, Major's black skin
     subprocess.run([sys.executable, '-I', 'tools/make_xan_chat.py'], check=True)                      # Xan talks like Xan
     subprocess.run([sys.executable, '-I', 'tools/make_mhguns.py', OUT + 'baseoa/zz_mhguns.pk3'], check=True)
-    subprocess.run([sys.executable, '-I', 'tools/make_fdg.py', OUT + 'baseoa/zz_freedoomguy.pk3'], check=True)   # Noyun's Freedoomguy
+    subprocess.run([sys.executable, '-I', 'tools/make_fdg.py'], check=True)                           # Noyun's Freedoomguy and Rangers
+    for f in ('zz_freedoomguy.pk3', 'zz_libreranger.pk3'):
+        shutil.copy('work/fdg/' + f, OUT + 'baseoa/')
+    subprocess.run([sys.executable, '-I', 'tools/make_khrome.py', OUT + 'baseoa/zz_khrome.pk3'], check=True)     # liquid metal
+    subprocess.run([sys.executable, '-I', 'tools/make_assassin_sounds.py', OUT + 'baseoa/zz_assassin.pk3'], check=True)
     subprocess.run([sys.executable, '-I', 'tools/make_dualpose.py', OUT + 'baseoa/zz_dualpose.pk3'], check=True)   # after every fighter is in
     subprocess.run([sys.executable, '-I', 'tools/make_hudheads.py', OUT + 'baseoa/zz_hudheads.pk3'], check=True)   # no neck in the portrait
     if INTRO or ENDING or TIER0:

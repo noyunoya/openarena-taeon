@@ -25,7 +25,8 @@
 
 ## Freedoomguy, obsidian Skelebot, strogg Space Marine
 
-- Freedoomguy: Noyun's own model and skins (ep_assets/freedoomguy), modelled after the Freedoom marine sprites and made with Codex; animations by tools/make_fdg.py, the death copied pose for pose from Freedoom's. Grunts from Freedoom (BSD licence, https://freedoom.github.io).
+- Freedoomguy (default, red, blue, phobos): Noyun's own models and skins (ep_assets/arena_models), made with Codex after the Freedoom marine sprites; animations by tools/make_fdg.py, the death copied from Freedoom's. Grunts from Freedoom (BSD, https://freedoom.github.io).
+- LibreRanger, its open-face and zombie versions, and Wrack (zz_libreranger.pk3): Noyun's models, adapted from the LibreQuake player (BSD 3-Clause, Contributors to the LibreQuake project; licence in the pack's docs/librequake/); Wrack's look is after LibreQuake's and Quake III's. Their animations are LibreQuake's own player frames (ep_assets/librequake), retargeted by tools/lq_anims.py.
 - Obsidian Skelebot and strogg Space Marine: reworked from OpenArena's Skelebot and Space Marine (GPL).
 
 

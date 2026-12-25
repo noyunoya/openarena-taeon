@@ -4,7 +4,7 @@ import array, os, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_demo_intro as intro
 
-SOURCE = 'work/cinematic/OpenArena_Mist_voiced.mp4'
+SOURCE = 'work/cinematic/OpenArena_Mist_q3.mp4'        # work/intro_polish.py
 # (name, frames) in the order they sit in the reel, at 30 fps; the first is Tier 0, made by make_demo_tier0.py
 REEL = (('tier0', 366), ('tier1', 366), ('tier2', 326), ('tier3', 396), ('end', 1995))
 

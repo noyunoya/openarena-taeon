@@ -1,21 +1,35 @@
-"""Noyun's Freedoomguy (ep_assets/freedoomguy: the Blender source, a rigged GLB and single-pose MD3s) turned into a
-playable Quake III / OpenArena player model: the animations are posed here, from the rig, piece by piece.
-Skins: default (Freedoom green), phobos, red, blue.  Grunts are Freedoom's (BSD), from dl_freedoom/.
-   python -I tools/make_fdg.py [out.pk3]       (default work/fdg/zz_freedoomguy.pk3)"""
+"""Noyun's arena models (ep_assets/arena_models: rigged GLBs and single-pose MD3s) turned into playable Quake III /
+OpenArena player models: the animations are posed here, from the rig, piece by piece.
+   freedoomguy      default, red, blue, phobos          (grunts: Freedoom's, BSD, from dl_freedoom/)
+   libreranger      default, red, blue                  (LibreQuake's player, BSD; see its licence in the pack)
+   rangeropen       default, red, blue (the zombies)
+   wrack            default
+   python -I tools/make_fdg.py          -> work/fdg/zz_freedoomguy.pk3 and work/fdg/zz_libreranger.pk3"""
 import io, json, math, os, struct, sys, wave, zipfile
 sys.path.append('C:/Program Files (x86)/Steam/steamapps/common/Blender/5.2/python/lib/site-packages')   # numpy
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lq_anims
 from PIL import Image
 
-SRC = 'ep_assets/freedoomguy/'
+SRC = 'ep_assets/arena_models/'
 WAD = 'dl_freedoom/freedoom-0.13.0/freedoom2.wad'
 DEST = 'models/players/freedoomguy/'
+# model -> (where its meshes are, the rig's GLB, {skin: (source folder, source skin)})
+MODELS = {
+    'freedoomguy': ('fdg_custom', 'FreedoomGuy_Default', {'default': ('fdg_custom', 'default'), 'red': ('fdg_custom', 'red'),
+                                                          'blue': ('fdg_custom', 'blue'), 'phobos': ('fdg_phobos', 'default')}),
+    'libreranger': ('libreranger_custom', 'LibreRanger_Default', {'default': ('libreranger_custom', 'default'),
+                                                                  'red': ('libreranger_custom', 'red'), 'blue': ('libreranger_custom', 'blue')}),
+    'rangeropen': ('libreranger_open', 'LibreRanger_Open', {s: ('libreranger_open', s) for s in ('default', 'red', 'blue')}),
+    'wrack': ('libreranger_wrack', 'LibreRanger_Wrack', {'default': ('libreranger_wrack', 'default')}),
+}
 PARTS = ('lower', 'upper', 'head')
 
 
 # ---- reading --------------------------------------------------------------------------------------
-def md3(part):
-    d = open(SRC + DEST + part + '.md3', 'rb').read()
+def md3(folder, part):
+    d = open(SRC + 'models/players/%s/%s.md3' % (folder, part), 'rb').read()
     nf, nt, ns = struct.unpack_from('<3i', d, 76)
     _, otags, o = struct.unpack_from('<3i', d, 92)
     tags = {d[otags + i * 112:otags + i * 112 + 64].split(b'\0')[0].decode(): np.array(struct.unpack_from('<3f', d, otags + i * 112 + 64))
@@ -33,9 +47,9 @@ def md3(part):
     return tags, surfaces
 
 
-def rig():
+def rig(glb):
     """-> {bone: rest position}, {mesh: (vertex positions, bone of each)} in the game's axes"""
-    d = open(SRC + 'Freedoomguy.glb', 'rb').read()
+    d = open(SRC + 'GLB/%s.glb' % glb, 'rb').read()
     n = struct.unpack_from('<I', d, 12)[0]
     j = json.loads(d[20:20 + n]); blob = d[28 + n:]
     nodes = j['nodes']
@@ -74,7 +88,7 @@ def rig():
         pos = np.array([game(v) for v in accessor(p['POSITION'])])
         which = accessor(p['JOINTS_0']); weight = accessor(p['WEIGHTS_0'])
         bone = [nodes[joints[w[np.argmax(q)]]]['name'] for w, q in zip(which, weight)]
-        meshes[m['name']] = (pos, bone)
+        meshes[m['name'].split('_')[0]] = (pos, bone)       # head_open and head_wrack are heads
     bones = {nodes[i]['name']: world[i] for i in joints}
     return bones, meshes
 
@@ -115,9 +129,9 @@ def reach(root, target, a, b, pole):
 
 
 class Body:
-    def __init__(self):
-        self.bones, meshes = rig()
-        self.parts = {p: md3(p) for p in PARTS}
+    def __init__(self, folder, glb):
+        self.bones, meshes = rig(glb)
+        self.parts = {p: md3(folder, p) for p in PARTS}
         torso = self.parts['lower'][0]['tag_torso']
         head = torso + self.parts['upper'][0]['tag_head']
         self.origin = {'lower': np.zeros(3), 'upper': torso, 'head': head}
@@ -186,6 +200,10 @@ class Body:
             ur = align(tr @ (el0 - sh0), elbow - shoulder) @ tr
             fr = align(ur @ (ha0 - el0), hand - elbow) @ ur
             tf['arm.' + s] = (ur, sh0, shoulder); tf['forearm.' + s] = (fr, el0, elbow); tf['hand.' + s] = (fr, ha0, hand)
+            if 'pauldron.' + s in b:
+                u, _, vt = np.linalg.svd(tr + ur)
+                half = u @ vt
+                tf['pauldron.' + s] = (half, b['pauldron.' + s], shoulder + half @ (b['pauldron.' + s] - sh0))
             ends.append((hand, fr))
         hr = rot('z', head[1]) @ rot('y', head[0])
         neck = place('head')
@@ -359,12 +377,12 @@ def sound(lump):
 def render(body, posed, texture, size, box, yaw=0.0):
     """a plain software picture of the posed model, for the icons and for looking at the animations.
     posed: list of (part, [(pos in world)]); box: (left, bottom, width) in model units, seen from the front"""
-    tex = np.asarray(texture.convert('RGB'), float)
     img = np.zeros((size, size, 4), np.uint8)
     depth = np.full((size, size), -1e9)
     turn = rot('z', yaw)
     for part, verts in posed:
         for s, (pos, nor) in zip(body.parts[part][1], verts):
+            tex = np.asarray(texture[s['name']].convert('RGB'), float)
             p = pos @ turn.T; n = nor @ turn.T
             uv = np.frombuffer(s['uv'], '<f4').reshape(-1, 2)
             sx = (p[:, 1] - box[0]) / box[2] * size                        # facing the viewer: +y (model left) on the right
@@ -395,19 +413,40 @@ def render(body, posed, texture, size, box, yaw=0.0):
     return Image.fromarray(img, 'RGBA')
 
 
-def build(pack):
-    pack.writestr(DEST, '')                                  # the model menu only lists folders the pack names
-    b = Body()
-    dead = deaths(b)
+def skin_of(folder, skin):
+    """the source .skin files -> {surface: picture}"""
+    out = {}
+    for part in PARTS:
+        for line in open(SRC + 'models/players/%s/%s_%s.skin' % (folder, part, skin)).read().split():
+            surface, _, path = line.partition(',')
+            if path:
+                out[surface] = path
+    return out
+
+
+def build(pack, model='freedoomguy'):
+    folder, glb, skins = MODELS[model]
+    dest = 'models/players/%s/' % model
+    pack.writestr(dest, '')                                     # the model menu only lists folders the pack names
+    b = Body(folder, glb)
     torso = torso_anims(b)
     legs = leg_anims(b)
+    if model == 'freedoomguy':                              # Freedoom's death, and our own moves
+        dead = [deaths(b)[i * 31:(i + 1) * 31] for i in range(3)]
+        dead_fps = 25
+    else:                                                   # the Rangers move as LibreQuake's player does
+        quake = lq_anims.Retarget(b, align)
+        dead, torso, legs = quake.deaths(), quake.torso_anims(torso), quake.leg_anims(legs)
+        dead_fps = 10
     lines = ['sex m', '', '// first frame, frames, looping frames, frames per second']
     at = 0
-    for i in range(3):
-        lines += ['%d 30 0 25 // BOTH_DEATH%d' % (at, i + 1), '%d 1 0 25 // BOTH_DEAD%d' % (at + 30, i + 1)]
-        at += 31
-    upper_poses = [t for _, t in dead]
-    lower_poses = [l for l, _ in dead]
+    upper_poses, lower_poses = [], []
+    for i, fall in enumerate(dead):
+        n = len(fall) - 1
+        lines += ['%d %d 0 %d // BOTH_DEATH%d' % (at, n, dead_fps, i + 1), '%d 1 0 %d // BOTH_DEAD%d' % (at + n, dead_fps, i + 1)]
+        at += n + 1
+        upper_poses += [t for _, t in fall]
+        lower_poses += [l for l, _ in fall]
     for name, n, loop, fps, poses in torso:
         assert len(poses) == n
         lines.append('%d %d %d %d // %s' % (at, n, loop, fps, name)); at += n; upper_poses += poses
@@ -417,36 +456,36 @@ def build(pack):
     frames = {'lower': [b.pose('lower', tf) for tf, _ in lower_poses], 'upper': [b.pose('upper', tf) for tf, _ in upper_poses]}
     tags = {'lower': [{'tag_torso': waist} for _, waist in lower_poses], 'upper': [t for _, t in upper_poses]}
     for part in ('lower', 'upper'):
-        pack.writestr(DEST + part + '.md3', write_md3(part, b.parts[part][1], frames[part], tags[part]))
-    pack.writestr(DEST + 'head.md3', open(SRC + DEST + 'head.md3', 'rb').read())
-    pack.writestr(DEST + 'animation.cfg', '\n'.join(lines) + '\n')
+        pack.writestr(dest + part + '.md3', write_md3(part, b.parts[part][1], frames[part], tags[part]))
+    pack.writestr(dest + 'head.md3', write_md3('head', b.parts['head'][1], [b.pose('head', {'head': (np.eye(3), np.zeros(3), np.zeros(3))})], [{}]))
+    pack.writestr(dest + 'animation.cfg', '\n'.join(lines) + '\n')
 
-    skins = {}
-    for name in ('freedoom', 'phobos'):
-        skins[name] = Image.open(SRC + DEST + name + '.tga').convert('RGB')
-        out = io.BytesIO(); skins[name].save(out, 'TGA')
-        pack.writestr(DEST + name + '.tga', out.getvalue())
-    stand_legs = next(p for n, _, _, _, p in legs if n == 'LEGS_IDLE')[0]
-    stand_torso = next(p for n, _, _, _, p in torso if n == 'TORSO_STAND')[0]
-    for skin, tex in (('default', 'freedoom'), ('blue', 'freedoom'), ('phobos', 'phobos'), ('red', 'phobos')):
+    written, pictures = set(), {}
+    head_still = [('head', b.pose('head', {'head': (np.eye(3), np.zeros(3), np.zeros(3))}))]
+    for skin, (source, name) in skins.items():
+        textures = skin_of(source, name)
+        for surface, path in textures.items():
+            file = path.split('/')[-1]
+            if file not in written:
+                pack.write(SRC + path, dest + file); written.add(file)
+        pictures[skin] = {surface: Image.open(SRC + path).convert('RGB') for surface, path in textures.items()}
         for part in PARTS:
-            rows = ['%s,%s%s.tga' % (game_name(s['name']), DEST, tex) for s in b.parts[part][1]]
+            rows = ['%s,%s%s' % (game_name(s['name']), dest, textures[s['name']].split('/')[-1]) for s in b.parts[part][1]]
             rows += [t + ',' for t in ('tag_head', 'tag_torso', 'tag_weapon')]
-            pack.writestr('%s%s_%s.skin' % (DEST, part, skin), '\n'.join(rows) + '\n')
-        head = [('head', b.pose('head', {'head': (np.eye(3), np.zeros(3), np.zeros(3))}))]
-        hp = np.concatenate([p for p, _ in head[0][1]])
+            pack.writestr('%s%s_%s.skin' % (dest, part, skin), '\n'.join(rows) + '\n')
+        hp = np.concatenate([p for p, _ in head_still[0][1]])
         wide = max(hp[:, 1].max() - hp[:, 1].min(), hp[:, 2].max() - hp[:, 2].min()) * 1.15
         box = (-wide / 2, (hp[:, 2].max() + hp[:, 2].min()) / 2 - wide / 2, wide)
-        icon = render(b, head, skins[tex], 256, box, yaw=18).resize((128, 128), Image.LANCZOS)
+        icon = render(b, head_still, pictures[skin], 256, box, yaw=18).resize((128, 128), Image.LANCZOS)
         out = io.BytesIO(); icon.save(out, 'TGA')
-        pack.writestr(DEST + 'icon_%s.tga' % skin, out.getvalue())
+        pack.writestr(dest + 'icon_%s.tga' % skin, out.getvalue())
 
-    snd = 'sound/player/freedoomguy/'
-    for name, lump in (('pain25_1', 'DSPLPAIN'), ('pain50_1', 'DSPLPAIN'), ('pain75_1', 'DSPLPAIN'), ('pain100_1', 'DSPLPAIN'),
-                       ('death1', 'DSPLDETH'), ('death2', 'DSPLDETH'), ('death3', 'DSPDIEHI'),
-                       ('jump1', 'DSOOF'), ('fall1', 'DSOOF'), ('falling1', 'DSPDIEHI'), ('gasp', 'DSOOF'), ('drown', 'DSPDIEHI'), ('taunt', 'DSOOF')):
-        pack.writestr(snd + name + '.wav', sound(lump))
-    return b, lower_poses, upper_poses, skins
+    if model == 'freedoomguy':                              # the Rangers speak with the game's own stand-in voice
+        for name, lump in (('pain25_1', 'DSPLPAIN'), ('pain50_1', 'DSPLPAIN'), ('pain75_1', 'DSPLPAIN'), ('pain100_1', 'DSPLPAIN'),
+                           ('death1', 'DSPLDETH'), ('death2', 'DSPLDETH'), ('death3', 'DSPDIEHI'),
+                           ('jump1', 'DSOOF'), ('fall1', 'DSOOF'), ('falling1', 'DSPDIEHI'), ('gasp', 'DSOOF'), ('drown', 'DSPDIEHI'), ('taunt', 'DSOOF')):
+            pack.writestr('sound/player/freedoomguy/%s.wav' % name, sound(lump))
+    return b, lower_poses, upper_poses, pictures
 
 
 def sheet(b, lower, upper, skins, out):
@@ -458,7 +497,7 @@ def sheet(b, lower, upper, skins, out):
         up = [(waist + p @ wr.T, n @ wr.T) for p, n in b.pose('upper', ttf)]
         neck, hr = tags['tag_head']
         hp = [(waist + wr @ neck + p @ (wr @ hr).T, n @ (wr @ hr).T) for p, n in b.pose('head', {'head': (np.eye(3), np.zeros(3), np.zeros(3))})]
-        return render(b, [('lower', lp), ('upper', up), ('head', hp)], skins['freedoom'], 300, (-36, -28, 72), yaw)
+        return render(b, [('lower', lp), ('upper', up), ('head', hp)], skins['default'], 300, (-36, -28, 72), yaw)
     stand, idle = 93 + 30 + 6 + 6 + 5 + 4, 93 + 12 + 12 + 12 + 10 + 12 + 8 + 2 + 8 + 2
     run = 93 + 12 + 12
     shots = [whole(idle, stand, 0), whole(idle, stand, 60), whole(idle, stand, 90), whole(run + 1, stand, 90), whole(run + 7, stand, 60),
@@ -476,10 +515,41 @@ def sheet(b, lower, upper, skins, out):
     strip.save(out.replace('.png', '_death.png'))
 
 
+def strip(b, lower, upper, pictures, out):
+    """frames spread through everything, legs and torso of the same number where there are both"""
+    head = b.pose('head', {'head': (np.eye(3), np.zeros(3), np.zeros(3))})
+    def whole(li, ui, yaw=70):
+        tf, (waist, wr) = lower[li]
+        ttf, tags = upper[ui]
+        neck, hr = tags['tag_head']
+        up = [(waist + p @ wr.T, n @ wr.T) for p, n in b.pose('upper', ttf)]
+        hp = [(waist + wr @ neck + p @ (wr @ hr).T, n @ (wr @ hr).T) for p, n in head]
+        return render(b, [('lower', b.pose('lower', tf)), ('upper', up), ('head', hp)], pictures['default'], 240, (-36, -28, 72), yaw)
+    dead = 36                                                # 11 + 9 + 15 frames of falling, plus none
+    torso_stand = len(upper) - 1 - 1                         # the last two torso frames are the two stands
+    run = dead + 0
+    picks = [(i, i) for i in (0, 4, 7, 10, 14, 19, 25, 34)]
+    stand_u = next(i for i in range(len(upper)) if i == len(upper) - 2)
+    leg_extra = len(lower) - dead
+    picks += [(dead + int(leg_extra * k / 8), stand_u) for k in range(8)]
+    page = Image.new('RGB', (1920, 480), (60, 62, 70))
+    for i, (li, ui) in enumerate(picks):
+        s = whole(min(li, len(lower) - 1), min(ui, len(upper) - 1))
+        page.paste(s, (i % 8 * 240, i // 8 * 240), s)
+    page.save(out)
+
+
 if __name__ == '__main__':
-    out = sys.argv[1] if len(sys.argv) > 1 else 'work/fdg/zz_freedoomguy.pk3'
-    os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
-    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
-        made = build(z)
-    sheet(*made, 'work/fdg/poses.png')
-    print('built', out)
+    os.makedirs('work/fdg', exist_ok=True)
+    for pk3, models in (('zz_freedoomguy', ['freedoomguy']), ('zz_libreranger', ['libreranger', 'rangeropen', 'wrack'])):
+        with zipfile.ZipFile('work/fdg/%s.pk3' % pk3, 'w', zipfile.ZIP_DEFLATED) as z:
+            for model in models:
+                made = build(z, model)
+                if model == 'freedoomguy':
+                    sheet(*made, 'work/fdg/poses_%s.png' % model)
+                if model != 'freedoomguy':
+                    strip(*made, 'work/fdg/poses_%s.png' % model)
+                print('built', model)
+            if pk3 == 'zz_libreranger':                     # the licence travels with it
+                for f in ('COPYING.txt', 'CREDITS.txt', 'README-IMPORTANT-LICENCE-INFO.txt'):
+                    z.write(SRC + 'LibreQuake/' + f, 'docs/librequake/' + f)

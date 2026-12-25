@@ -12,7 +12,7 @@ data**: the scripts build the packs from your own copy of OpenArena and from the
 - `tools/oa_ui.patch`, `tools/oa_game.patch`: changes to https://github.com/OpenArena/gamecode, branch `oa-0.8.8`.
 - `tools/build_oa_android.sh`, `tools/oa_android_folder.py`, `tools/android/`: the Android app, built from
   https://github.com/pelya/commandergenius (commit 7c75c47).
-- `tools/make_fdg.py`, `ep_assets/freedoomguy/`: the Freedoomguy player model and its animations.
+- `tools/make_fdg.py`, `tools/lq_anims.py`, `ep_assets/arena_models/`: the Freedoomguy and LibreRanger player models; the Rangers move with LibreQuake's own animations (`ep_assets/librequake/`, BSD).
 
 The scripts expect the game folders under `C:/Games/`; edit the paths at the top of each script to match yours.
 Some need tools that are not included (ffmpeg, the Quake III mod compilers in `ep_src/bin`, Blender's numpy).

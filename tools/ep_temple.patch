@@ -6552,21 +6552,184 @@ index a9d3907..99160e2 100644
  void UI_PlayerInfo_SetInfo( playerInfo_t *pi, int legsAnim, int torsoAnim, vec3_t viewAngles, vec3_t moveAngles, weapon_t weaponNum, qboolean chat );
  qboolean UI_RegisterClientModelname( playerInfo_t *pi, const char *modelSkinName );
 diff --git a/code/q3_ui/ui_menu.c b/code/q3_ui/ui_menu.c
-index c1b692f..d871083 100644
+index c1b692f..969fbe7 100644
 --- a/code/q3_ui/ui_menu.c
 +++ b/code/q3_ui/ui_menu.c
-@@ -67,6 +67,10 @@ static errorMessage_t s_errorMessage;
+@@ -67,6 +67,173 @@ static errorMessage_t s_errorMessage;
  MainMenu_ExitAction
  =================
  */
 +#ifdef TEMPLE_MENU		// the Expansion's own front page: tools/make_temple_menu.py paints it
 +static vec4_t	temple_ember = { 1.00f, 0.56f, 0.16f, 1.00f };
++
++// the burnt mark: where tools/make_temple_menu.py says its pictures go
++#define MARK_X		345
++#define MARK_Y		196
++#define MARK_SIZE	280
++#define SHEEN_TIME	4200		// ms from one sweep of light to the next
++#define SHEEN_SWEEP	1500		// ms a sweep takes
++#define SHEEN_ROWS	56
++#define SHEEN_BAND	0.20f		// width of the band, as a part of the picture
++
++static qhandle_t	temple_logo, temple_glow, temple_sheen;
++
++/*
++=================
++TempleMenu_DrawMark
++A glow that breathes and flickers, the mark, then a slanted band of light passing over it.  The band is the mark's own
++shape in pale gold, drawn a strip at a time, so light only falls on the metal.
++=================
++*/
++static void TempleMenu_DrawMark( void ) {
++	vec4_t	c;
++	float	t, pos, pulse, row, left, right, x, y, w, h;
++	int		i, k;
++
++	t = uis.realtime * 0.001f;
++	pulse = 0.55f + 0.22f * sin( t * 1.9f ) + 0.08f * sin( t * 11.3f ) * sin( t * 3.7f );
++	c[0] = c[1] = c[2] = 1.0f;
++	c[3] = pulse;
++	trap_R_SetColor( c );
++	UI_DrawHandlePic( MARK_X, MARK_Y, MARK_SIZE, MARK_SIZE, temple_glow );
++	trap_R_SetColor( NULL );
++	UI_DrawHandlePic( MARK_X, MARK_Y, MARK_SIZE, MARK_SIZE, temple_logo );
++
++	// a little of the same pale shape over all of it, so the metal shimmers between sweeps
++	c[3] = 0.05f + 0.05f * sin( t * 3.1f ) * sin( t * 1.3f );
++	trap_R_SetColor( c );
++	UI_DrawHandlePic( MARK_X, MARK_Y, MARK_SIZE, MARK_SIZE, temple_sheen );
++
++	if ( uis.realtime % SHEEN_TIME < SHEEN_SWEEP ) {
++		pos = -0.5f + 2.0f * ( uis.realtime % SHEEN_TIME ) / SHEEN_SWEEP;
++		for ( i = 0; i < SHEEN_ROWS; i++ ) {
++			row = (float)i / SHEEN_ROWS;
++			for ( k = 0; k < 5; k++ ) {			// five thin strips, brightest in the middle
++				left = pos - row * 0.45f + ( k - 2.5f ) * SHEEN_BAND / 5;
++				right = left + SHEEN_BAND / 5;
++				if ( left < 0 ) left = 0;
++				if ( right > 1 ) right = 1;
++				if ( right <= left ) {
++					continue;
++				}
++				c[3] = 0.55f - 0.18f * ( k < 2 ? 2 - k : k - 2 );
++				trap_R_SetColor( c );
++				x = MARK_X + left * MARK_SIZE;
++				y = MARK_Y + row * MARK_SIZE;
++				w = ( right - left ) * MARK_SIZE;
++				h = (float)MARK_SIZE / SHEEN_ROWS;
++				UI_AdjustFrom640( &x, &y, &w, &h );
++				trap_R_DrawStretchPic( x, y, w, h, left, row, right, row + 1.0f / SHEEN_ROWS, temple_sheen );
++			}
++		}
++	}
++	trap_R_SetColor( NULL );
++}
++#endif
++
++#ifdef TEMPLE_MENU
++/*
++=======================================================================
++THE WAY IN
++One screen instead of the mod's map list and difficulty screens: the Temple, how hard, and go.
++=======================================================================
++*/
++#define ID_TEMPLE_BACK	100
++#define ID_TEMPLE_GO	101
++#define ID_TEMPLE_SCORES	102
++#define ID_TEMPLE_SKILL	110			// 111..114 follow
++
++static struct {
++	menuframework_s	menu;
++	menutext_s		skills[5];
++	menutext_s		back;
++	menutext_s		go;
++	menutext_s		scores;
++	qhandle_t		picture;
++} s_way;
++
++static vec4_t	temple_dim = { 0.80f, 0.46f, 0.20f, 1.00f };
++static vec4_t	temple_hot = { 1.00f, 0.92f, 0.70f, 1.00f };
++
++static void TempleStart_Mark( int skill ) {
++	int		i;
++
++	for ( i = 0; i < 5; i++ ) {
++		s_way.skills[i].color = ( i == skill - 1 ) ? temple_hot : temple_dim;
++	}
++}
++
++static void TempleStart_Event( void *ptr, int event ) {
++	int		id;
++
++	if ( event != QM_ACTIVATED ) {
++		return;
++	}
++	id = ((menucommon_s*)ptr)->id;
++	if ( id == ID_TEMPLE_BACK ) {
++		UI_PopMenu();
++		return;
++	}
++	if ( id == ID_TEMPLE_SCORES ) {
++		UI_ScoresMenu( "EP_EXAMPLE" );
++		return;
++	}
++	if ( id == ID_TEMPLE_GO ) {		// the same settings the mod's own difficulty screen starts a map with
++		trap_Cvar_SetValue( "sv_maxclients", 64 );
++		trap_Cvar_SetValue( "sv_pure", 0 );
++		trap_Cvar_SetValue( "timelimit", 0 );
++		trap_Cvar_SetValue( "fraglimit", 0 );
++		trap_Cvar_SetValue( "g_gametype", GT_ENTITYPLUS );
++		trap_Cmd_ExecuteText( EXEC_APPEND, "map ep_example\n" );
++		return;
++	}
++	trap_Cvar_SetValue( "g_spSkill", id - ID_TEMPLE_SKILL + 1 );
++	TempleStart_Mark( id - ID_TEMPLE_SKILL + 1 );
++}
++
++static void TempleStart_Draw( void ) {
++	UI_DrawHandlePic( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, s_way.picture );
++	Menu_Draw( &s_way.menu );
++}
++
++static void TempleStart_Item( menutext_s *t, int id, char *string, int x, int y, int flags, vec4_t color ) {
++	t->generic.type		= MTYPE_PTEXT;
++	t->generic.flags	= flags|QMF_PULSEIFFOCUS;
++	t->generic.id		= id;
++	t->generic.x		= x;
++	t->generic.y		= y;
++	t->generic.callback	= TempleStart_Event;
++	t->string			= string;
++	t->color			= color;
++	t->style			= ( flags & QMF_CENTER_JUSTIFY ) ? UI_CENTER : ( flags & QMF_RIGHT_JUSTIFY ) ? UI_RIGHT : UI_LEFT;
++	Menu_AddItem( &s_way.menu, t );
++}
++
++static void UI_TempleStart( void ) {
++	static char	*names[5] = { "BEGINNER", "EASY", "MEDIUM", "HARD", "NIGHTMARE" };
++	int			i;
++
++	memset( &s_way, 0, sizeof( s_way ) );
++	s_way.menu.fullscreen = qtrue;
++	s_way.menu.wrapAround = qtrue;
++	s_way.menu.draw = TempleStart_Draw;
++	s_way.picture = trap_R_RegisterShaderNoMip( "menu/backgrounds/temple_way" );
++
++	for ( i = 0; i < 5; i++ ) {
++		TempleStart_Item( &s_way.skills[i], ID_TEMPLE_SKILL + i, names[i], 320, 208 + i * 34, QMF_CENTER_JUSTIFY, temple_dim );
++	}
++	TempleStart_Item( &s_way.back, ID_TEMPLE_BACK, "BACK", 40, 430, QMF_LEFT_JUSTIFY, temple_ember );
++	TempleStart_Item( &s_way.scores, ID_TEMPLE_SCORES, "SCORES", 320, 430, QMF_CENTER_JUSTIFY, temple_ember );
++	TempleStart_Item( &s_way.go, ID_TEMPLE_GO, "DESCEND", 600, 430, QMF_RIGHT_JUSTIFY, temple_ember );
++	TempleStart_Mark( (int)Com_Clamp( 1, 5, trap_Cvar_VariableValue( "g_spSkill" ) ) );
++
++	UI_PushMenu( &s_way.menu );
++}
 +#endif
 +
  static void MainMenu_ExitAction( qboolean result ) {
  	if( !result ) {
  		return;
-@@ -82,6 +86,11 @@ static void MainMenu_ExitAction( qboolean result ) {
+@@ -82,6 +249,11 @@ static void MainMenu_ExitAction( qboolean result ) {
  Main_MenuEvent
  =================
  */
@@ -6578,7 +6741,19 @@ index c1b692f..d871083 100644
  void Main_MenuEvent (void* ptr, int event) {
  	if( event != QM_ACTIVATED ) {
  		return;
-@@ -100,6 +109,12 @@ void Main_MenuEvent (void* ptr, int event) {
+@@ -89,7 +261,11 @@ void Main_MenuEvent (void* ptr, int event) {
+ 
+ 	switch( ((menucommon_s*)ptr)->id ) {
+ 	case ID_SINGLEPLAYER:
++#ifdef TEMPLE_MENU
++		UI_TempleStart();
++#else
+ 		UI_EPLevelMenu();
++#endif
+ 		break;
+ 
+ 	case ID_SETUP:
+@@ -100,6 +276,12 @@ void Main_MenuEvent (void* ptr, int event) {
  		UI_MutatorsMenu();
  		break;
  
@@ -6591,23 +6766,27 @@ index c1b692f..d871083 100644
  	case ID_EXIT:
  		UI_ConfirmMenu( "EXIT GAME?", NULL, MainMenu_ExitAction );
  		break;
-@@ -113,7 +128,11 @@ MainMenu_Cache
+@@ -113,7 +295,14 @@ MainMenu_Cache
  ===============
  */
  void MainMenu_Cache( void ) {
 +#ifdef TEMPLE_MENU
 +	s_main.menuBackground1 = trap_R_RegisterShaderNoMip( "menu/backgrounds/temple" );
++	temple_logo = trap_R_RegisterShaderNoMip( "menu/temple/logo" );
++	temple_glow = trap_R_RegisterShaderNoMip( "menu/temple/glow" );
++	temple_sheen = trap_R_RegisterShaderNoMip( "menu/temple/sheen" );
 +#else
  	s_main.menuBackground1 = trap_R_RegisterShaderNoMip( "menu/backgrounds/01" );
 +#endif
  	s_main.logoModel = trap_R_RegisterModel( ART_LOGOMODEL );
  }
  
-@@ -149,6 +168,14 @@ static void Main_MenuDraw( void ) {
+@@ -149,6 +338,15 @@ static void Main_MenuDraw( void ) {
  	{
  		UI_DrawHandlePic(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, s_main.menuBackground1 ); //background shader
  
 +#ifdef TEMPLE_MENU
++		TempleMenu_DrawMark();
 +		Menu_Draw( &s_main.menu );		// the title is part of the picture: no spinning logo over it
 +		if (uis.startTitleMusic) {
 +			trap_S_StartBackgroundTrack("music/fla22k_03.wav", "");
@@ -6618,7 +6797,7 @@ index c1b692f..d871083 100644
  		//logo model
  		memset( &refdef, 0, sizeof( refdef ) );
  
-@@ -341,7 +368,46 @@ void UI_MainMenu( void ) {
+@@ -341,7 +539,46 @@ void UI_MainMenu( void ) {
  	Menu_AddItem( &s_main.menu,	&s_main.singleplayer );
  	//Menu_AddItem( &s_main.menu,	&s_main.mutators );
  	Menu_AddItem( &s_main.menu,	&s_main.setup );

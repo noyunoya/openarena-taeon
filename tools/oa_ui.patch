@@ -742,7 +742,7 @@ index a75707e..9f5db3e 100644
  
  /*
 diff --git a/code/game/ai_dmq3.c b/code/game/ai_dmq3.c
-index f8c4173..bc6a967 100644
+index f8c4173..0f2a0cc 100644
 --- a/code/game/ai_dmq3.c
 +++ b/code/game/ai_dmq3.c
 @@ -1849,7 +1849,7 @@ void BotUpdateInventory(bot_state_t *bs) {
@@ -754,6 +754,17 @@ index f8c4173..bc6a967 100644
  	bs->inventory[INVENTORY_NAILGUN] = (bs->cur_ps.stats[STAT_WEAPONS] & (1 << WP_NAILGUN)) != 0;;
  	bs->inventory[INVENTORY_PROXLAUNCHER] = (bs->cur_ps.stats[STAT_WEAPONS] & (1 << WP_PROX_LAUNCHER)) != 0;;
  	bs->inventory[INVENTORY_CHAINGUN] = (bs->cur_ps.stats[STAT_WEAPONS] & (1 << WP_CHAINGUN)) != 0;;
+@@ -4346,6 +4346,10 @@ int BotGetActivateGoal(bot_state_t *bs, int entitynum, bot_activategoal_t *activ
+ 	if (!strcmp(classname, "func_button")) {
+ 		return 0;
+ 	}
++	// a lift works by itself: with no name there is no switch to go looking for
++	if (!strcmp(classname, "func_plat") && !trap_AAS_ValueForBSPEpairKey(ent, "targetname", targetname[0], sizeof(targetname[0]))) {
++		return 0;
++	}
+ 	// get the targetname so we can find an entity with a matching target
+ 	if (!trap_AAS_ValueForBSPEpairKey(ent, "targetname", targetname[0], sizeof(targetname[0]))) {
+ 		if (bot_developer.integer) {
 diff --git a/code/game/ai_main.c b/code/game/ai_main.c
 index 1ee21b8..cfbd682 100644
 --- a/code/game/ai_main.c
@@ -1633,7 +1644,7 @@ index 056dd14..759711e 100644
  // FIXME		G_Error( "Bad ent->s.weapon" );
  		break;
 diff --git a/code/q3_ui/ui_atoms.c b/code/q3_ui/ui_atoms.c
-index 7f40b9b..34a002b 100644
+index 7f40b9b..ce1cd6c 100644
 --- a/code/q3_ui/ui_atoms.c
 +++ b/code/q3_ui/ui_atoms.c
 @@ -872,6 +872,8 @@ void UI_KeyEvent( int key, int down ) {
@@ -1664,6 +1675,52 @@ index 7f40b9b..34a002b 100644
  	// update mouse screen position
  	uis.cursorx += dx;
  	if (uis.cursorx < -uis.bias)
+@@ -1079,6 +1093,36 @@ void UI_Shutdown( void ) {
+ UI_Init
+ =================
+ */
++/*
++=================
++UI_TaeonDefaults
++
++A setup nobody has named yet starts as the Marine, in the Ranger Marine's armour.  Anything chosen stays.
++=================
++*/
++static void UI_TaeonDefaults( void ) {
++	static const char	*models[] = { "model", "headmodel", "team_model", "team_headmodel" };
++	static const char	*stock[] = { "sarge", "james", "*james" };
++	char	value[MAX_QPATH];
++	int		i, k;
++
++	trap_Cvar_VariableStringBuffer( "name", value, sizeof(value) );
++	if( value[0] && Q_stricmp( value, "UnnamedPlayer" ) ) {
++		return;
++	}
++	trap_Cvar_Set( "name", "^3Marine" );
++	for( i = 0; i < 4; i++ ) {
++		trap_Cvar_VariableStringBuffer( models[i], value, sizeof(value) );
++		for( k = 0; k < 3; k++ ) {
++			if( !value[0] || !Q_stricmp( value, stock[k] ) ) {
++				trap_Cvar_Set( models[i], "ironranger" );
++				break;
++			}
++		}
++	}
++}
++
++
+ void UI_Init( void ) {
+ 	UI_RegisterCvars();
+ 
+@@ -1105,6 +1149,8 @@ void UI_Init( void ) {
+ 
+ 	uis.activemenu = NULL;
+ 	uis.menusp     = 0;
++
++	UI_TaeonDefaults();
+ }
+ 
+ /*
 diff --git a/code/q3_ui/ui_cinematics.c b/code/q3_ui/ui_cinematics.c
 index b4d19f2..0a37df5 100644
 --- a/code/q3_ui/ui_cinematics.c

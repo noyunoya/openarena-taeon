@@ -10,6 +10,7 @@ sys.path.append('C:/Program Files (x86)/Steam/steamapps/common/Blender/5.2/pytho
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lq_anims
+import lq_sleeves
 from PIL import Image
 
 SRC = 'ep_assets/arena_models/'
@@ -464,11 +465,20 @@ def build(pack, model='freedoomguy'):
     head_still = [('head', b.pose('head', {'head': (np.eye(3), np.zeros(3), np.zeros(3))}))]
     for skin, (source, name) in skins.items():
         textures = skin_of(source, name)
+        # LibreQuake's sleeves and steel plates on the Rangers; the zombies (the open face's team skins) stay bare
+        sleeves = model == 'libreranger' or (model == 'rangeropen' and skin == 'default')
+        upper_body = textures.get('torso')
+        made = {}
         for surface, path in textures.items():
+            picture = Image.open(SRC + path).convert('RGB')
+            if sleeves and path == upper_body:
+                teams = [Image.open(SRC + 'models/players/libreranger_custom/%s.tga' % n) for n in ('libre', 'libre_red', 'libre_blue')]
+                picture = made.setdefault(path, made.get(path) or lq_sleeves.paint(picture, b, skin, teams))
+            pictures.setdefault(skin, {})[surface] = picture
             file = path.split('/')[-1]
             if file not in written:
-                pack.write(SRC + path, dest + file); written.add(file)
-        pictures[skin] = {surface: Image.open(SRC + path).convert('RGB') for surface, path in textures.items()}
+                data = io.BytesIO(); picture.save(data, 'TGA')
+                pack.writestr(dest + file, data.getvalue()); written.add(file)
         for part in PARTS:
             rows = ['%s,%s%s' % (game_name(s['name']), dest, textures[s['name']].split('/')[-1]) for s in b.parts[part][1]]
             rows += [t + ',' for t in ('tag_head', 'tag_torso', 'tag_weapon')]
@@ -545,10 +555,10 @@ if __name__ == '__main__':
         with zipfile.ZipFile('work/fdg/%s.pk3' % pk3, 'w', zipfile.ZIP_DEFLATED) as z:
             for model in models:
                 made = build(z, model)
-                if model == 'freedoomguy':
-                    sheet(*made, 'work/fdg/poses_%s.png' % model)
-                if model != 'freedoomguy':
-                    strip(*made, 'work/fdg/poses_%s.png' % model)
+                try:                                        # a look at the poses; never worth failing a build over
+                    (sheet if model == 'freedoomguy' else strip)(*made, 'work/fdg/poses_%s.png' % model)
+                except OSError as e:
+                    print('no preview:', e)
                 print('built', model)
             if pk3 == 'zz_libreranger':                     # the licence travels with it
                 for f in ('COPYING.txt', 'CREDITS.txt', 'README-IMPORTANT-LICENCE-INFO.txt'):

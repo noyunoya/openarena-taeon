@@ -12,7 +12,7 @@ index d41308e..37c9b0d 100644
  				  android:label="@string/app_name"
  				  android:alwaysRetainTaskState="true"
 diff --git a/project/java/DataDownloader.java b/project/java/DataDownloader.java
-index 282edf7..c13b5b6 100644
+index 282edf7..c541eae 100644
 --- a/project/java/DataDownloader.java
 +++ b/project/java/DataDownloader.java
 @@ -192,6 +192,20 @@ class DataDownloader extends Thread
@@ -36,6 +36,56 @@ index 282edf7..c13b5b6 100644
  		String [] downloadFiles = Globals.DataDownloadUrl;
  		int total = 0;
  		int count = 0;
+@@ -210,6 +224,11 @@ class DataDownloader extends Thread
+ 			{
+ 				if( ! DownloadDataFile(downloadFiles[i].replace("<ARCH>", android.os.Build.CPU_ABI), DOWNLOAD_FLAG_FILENAME + String.valueOf(i) + ".flag", count+1, total, i) )
+ 				{
++					if( downloadFiles[i].contains("taeon-data.zip") && TaeonUpdate.playable(new File(outFilesDir)) )
++					{
++						count += 1;
++						continue;
++					}
+ 					if ( ! downloadFiles[i].contains("<ARCH>") || (
+ 							downloadFiles[i].contains("<ARCH>") &&
+ 							! DownloadDataFile(downloadFiles[i].replace("<ARCH>", android.os.Build.CPU_ABI2), DOWNLOAD_FLAG_FILENAME + String.valueOf(i) + ".flag", count+1, total, i) ) )
+@@ -296,6 +315,9 @@ class DataDownloader extends Thread
+ 		catch( FileNotFoundException e ) {}
+ 		catch( IOException e ) {};
+ 
++		if( DataDownloadUrl.contains("taeon-data.zip") && TaeonUpdate.upToDate(new File(outFilesDir), DataDownloadUrl) )
++			return true;
++
+ 		HttpURLConnection request = null;
+ 		long totalLen = 0;
+ 		long partialDownloadLen = 0;
+@@ -746,9 +768,7 @@ class DataDownloader extends Thread
+ 					check.close();
+ 					if( check.getChecksum().getValue() != entry.getCrc() )
+ 					{
+-						File ff = new File(path);
+-						ff.delete();
+-						throw new Exception();
++						throw new Exception(); // replaced below, once the new one is complete
+ 					}
+ 					Log.i("SDL", "File '" + path + "' exists and passed CRC check - not overwriting it");
+ 					if( totalLen > 0 )
+@@ -761,6 +781,8 @@ class DataDownloader extends Thread
+ 					continue;
+ 				} catch( Exception e ) { }
+ 
++				final String target = path;
++				path = path + ".part";
+ 				try {
+ 					out = new FileOutputStream( path );
+ 				} catch( FileNotFoundException e ) {
+@@ -833,6 +855,7 @@ class DataDownloader extends Thread
+ 						Log.i("SDL", "If you still get problems try to reset the app or delete file at path " + path );
+ 						//throw new Exception();
+ 					}
++					TaeonUpdate.install(new File(path), new File(target), new File(outFilesDir), url);
+ 				} catch( Exception e ) {
+ 					Status.setText( res.getString(R.string.error_write, path) + ": " + e.getMessage() );
+ 					return false;
 diff --git a/project/java/MainActivity.java b/project/java/MainActivity.java
 index 69c7f86..98a1ec6 100644
 --- a/project/java/MainActivity.java
@@ -106,6 +156,33 @@ index 69c7f86..98a1ec6 100644
  	private ConstraintLayout _layout = null;
  	private LinearLayout _layout2 = null;
  	private Advertisement _ad = null;
+diff --git a/project/java/Settings.java b/project/java/Settings.java
+index c99131b..f8b023e 100644
+--- a/project/java/Settings.java
++++ b/project/java/Settings.java
+@@ -330,6 +330,12 @@ public class Settings
+ 			convertButtonSizeFromOldSdlVersion = settingsFile.readBoolean();
+ 			Globals.DrawInDisplayCutout = settingsFile.readBoolean();
+ 
++			if( !p.getSharedPreferences("taeon", 0).getBoolean("gesturesOff", false) )
++			{
++				for( int i = 0; i < Globals.MultitouchGesturesUsed.length; i++ )
++					Globals.MultitouchGesturesUsed[i] = false;
++				p.getSharedPreferences("taeon", 0).edit().putBoolean("gesturesOff", true).apply();
++			}
+ 			Log.i("SDL", "libSDL: Settings.LoadConfig(): loaded settings successfully");
+ 			settingsFile.close();
+ 
+@@ -392,7 +398,8 @@ public class Settings
+ 			Globals.RemapMultitouchGestureKeycode[i] = idx;
+ 		}
+ 		for( int i = 0; i < Globals.MultitouchGesturesUsed.length; i++ )
+-			Globals.MultitouchGesturesUsed[i] = true;
++			Globals.MultitouchGesturesUsed[i] = false;
++		p.getSharedPreferences("taeon", 0).edit().putBoolean("gesturesOff", true).apply();
+ 		// Adjust coordinates of on-screen buttons from 800x480
+ 		int displayX = 800;
+ 		int displayY = 480;
 diff --git a/project/java/Video.java b/project/java/Video.java
 index f0a437b..b03073a 100644
 --- a/project/java/Video.java
@@ -119,7 +196,7 @@ index f0a437b..b03073a 100644
  			context.getIntent().getScheme().compareTo(android.content.ContentResolver.SCHEME_FILE) == 0 &&
  			context.getIntent().getData() != null && context.getIntent().getData().getPath() != null )
 diff --git a/project/jni/application/openarena/AndroidAppSettings.cfg b/project/jni/application/openarena/AndroidAppSettings.cfg
-index fdee269..f603c46 100644
+index fdee269..666f59b 100644
 --- a/project/jni/application/openarena/AndroidAppSettings.cfg
 +++ b/project/jni/application/openarena/AndroidAppSettings.cfg
 @@ -1,10 +1,10 @@
@@ -159,7 +236,7 @@ index fdee269..f603c46 100644
  # You can use .zip.xz archives for better compression, but you need to add 'lzma' to CompiledLibraries
  # Generate .zip.xz files like this: zip -0 -r data.zip your-data/* ; xz -8 data.zip
 -AppDataDownloadUrl="!Game data|mnt:main.8839|obb:main.8828|https://github.com/pelya/openarena-engine/releases/download/0.8.8.39/data-0.8.8.zip|https://sourceforge.net/projects/libsdl-android/files/OpenArena/data-0.8.8.28.zip/download^!Game logic|:baseoa/pak7-android.pk3:pak7-android.pk3"
-+AppDataDownloadUrl="!Game logic|:baseoa/pak7-android.pk3:pak7-android.pk3"
++AppDataDownloadUrl="!Game logic|:baseoa/pak7-android.pk3:pak7-android.pk3^!OpenArena:Taeon data (373 MB)|https://github.com/noyunoya/OpenArena-Taeon/releases/download/v0.0.6/taeon-data.zip"
  
  # Reset SDL config when updating application to the new version (y) / (n)
  ResetSdlConfigForThisVersion=y
@@ -256,7 +333,7 @@ index 1a74a19..e9dea12 100755
  echo "Copying engine/build/release-android-$1/openarena.$1 -> libapplication-$1.so" && \
  cp -f engine/build/release-android-$1/openarena.$1 libapplication-$1.so || exit 1
 diff --git a/project/jni/application/openarena/BuildVM.sh b/project/jni/application/openarena/BuildVM.sh
-index a2bcd3d..8271449 100755
+index a2bcd3d..f0dfe32 100755
 --- a/project/jni/application/openarena/BuildVM.sh
 +++ b/project/jni/application/openarena/BuildVM.sh
 @@ -4,7 +4,7 @@ LOCAL_PATH=`dirname $0`
@@ -264,7 +341,7 @@ index a2bcd3d..8271449 100755
  
  mkdir -p AndroidData
 -make -j8 -C vm BUILD_MISSIONPACK=0 || exit 1
-+make -j8 -C vm BUILD_MISSIONPACK=0 CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" || exit 1
++make -j8 -C vm BUILD_MISSIONPACK=0 CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" CC="gcc -std=gnu17" || exit 1
  cd vm/build/release-linux-`uname -m`/baseq3
  #rm -f ../../../../AndroidData/binaries.zip ../../../../AndroidData/pak7-android.pk3
  zip -r ../../../../AndroidData/pak7-android.pk3 vm

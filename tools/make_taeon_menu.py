@@ -86,7 +86,7 @@ def make(out):
     stage = lambda name, *extra: 'menu/taeon/%s\n{\n\tnopicmip\n\tnomipmaps\n\t{\n%s\t}\n}\n' % (
         name, ''.join('\t\t%s\n' % x for x in ('map menu/taeon/%s.tga' % name,) + extra))
     open(os.path.join(out, 'scripts/zz_taeon_menu.shader'), 'w').write(
-        stage('back') + stage('cursor', 'blendfunc blend') + stage('title', 'blendfunc blend', 'rgbGen vertex') +
+        stage('back') + stage('wall', 'blendfunc blend') + stage('cursor', 'blendfunc blend') + stage('title', 'blendfunc blend', 'rgbGen vertex') +
         stage('shine', 'blendfunc add', 'rgbGen vertex') + stage('glow', 'blendfunc add', 'rgbGen vertex'))
 
 
@@ -126,8 +126,15 @@ def wall(out):
         for x in (18, 132, 302, 374, 494):
             d.ellipse((x - 6, y - 6, x + 6, y + 6), fill=(8, 22, 6))
             d.ellipse((x - 4, y - 5, x + 3, y + 2), fill=(92, 150, 58))
-    d.rectangle((0, 0, 511, 511), outline=(48, 138, 42), width=7)
-    metal.convert('RGBA').save(os.path.join(out, 'menu/art_blueish/frame1_r.tga'))
+    # only a small patch of it shows, behind the model, where a faint light falls on it
+    spot = Image.new('L', size)
+    ImageDraw.Draw(spot).ellipse((245, 170, 465, 440), fill=255)
+    spot = spot.filter(ImageFilter.GaussianBlur(55))
+    lit = ImageChops.multiply(metal, Image.merge('RGB', [spot.point(lambda v: 120 + v * 250 // 255)] * 3))
+    lit = ImageChops.add(lit, Image.merge('RGB', [spot.point(lambda v: v * k // 255) for k in (22, 58, 16)]))
+    wall = lit.convert('RGBA')
+    wall.putalpha(spot.point(lambda v: v * 235 // 255))
+    wall.save(os.path.join(out, 'menu/taeon/wall.tga'))
 
 
 if __name__ == '__main__':

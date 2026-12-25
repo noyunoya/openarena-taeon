@@ -19,5 +19,6 @@ Some need tools that are not included (ffmpeg, the Quake III mod compilers in `e
 
 ## Licence
 
-Code and patches: GPL-2.0-or-later, as the OpenArena and ioquake3 code they change (commandergenius keeps its own
+The Android app includes touch controls under GPL-3.0-or-later (COPYING.GPL3, CREDITS.md), so the APK is GPL-3.0.
+Other code and patches: GPL-2.0-or-later, as the OpenArena and ioquake3 code they change (commandergenius keeps its own
 licences). Art and sound: see CREDITS.md.

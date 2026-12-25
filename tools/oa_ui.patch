@@ -2233,6 +2233,19 @@ index c407a45..7dc5938 100644
  	Menu_AddItem( &s_main.menu,	&s_main.exit );             
  
  	trap_Key_SetCatcher( KEYCATCH_UI );
+diff --git a/code/q3_ui/ui_playermodel.c b/code/q3_ui/ui_playermodel.c
+index 04e2596..4d8844a 100644
+--- a/code/q3_ui/ui_playermodel.c
++++ b/code/q3_ui/ui_playermodel.c
+@@ -27,7 +27,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+ #define MODEL_SELECT		"menu/art/opponents_select"
+ #define MODEL_SELECTED		"menu/art/opponents_selected"
+ #define MODEL_FRAMEL		"menu/art_blueish/frame1_l"
+-#define MODEL_FRAMER		"menu/art_blueish/frame1_r"
++#define MODEL_FRAMER		"menu/taeon/wall"
+ #define MODEL_PORTS			"menu/art_blueish/player_models_ports"
+ #define MODEL_ARROWS		"menu/art_blueish/gs_arrows_0"
+ #define MODEL_ARROWSL		"menu/art_blueish/gs_arrows_l"
 diff --git a/code/q3_ui/ui_players.c b/code/q3_ui/ui_players.c
 index 4a96d82..d1f2fc1 100644
 --- a/code/q3_ui/ui_players.c
@@ -2246,6 +2259,69 @@ index 4a96d82..d1f2fc1 100644
  		MAKERGB( pi->flashDlightColor, 0.6f, 0.6f, 1 );
  		break;
  
+diff --git a/code/q3_ui/ui_preferences.c b/code/q3_ui/ui_preferences.c
+index 32b693f..1e049b2 100644
+--- a/code/q3_ui/ui_preferences.c
++++ b/code/q3_ui/ui_preferences.c
+@@ -53,6 +53,7 @@ GAME OPTIONS MENU
+ #define ID_BACK					138
+ //Elimination
+ #define ID_WEAPONBAR                    139
++#define ID_TOUCHLAYOUT                  180
+ #define ID_DELAGHITSCAN		140
+ #define ID_COLORRED             141
+ #define ID_COLORGREEN           142
+@@ -81,6 +82,7 @@ typedef struct {
+ 
+ 	menuradiobutton_s	simpleitems;
+         menuradiobutton_s	alwaysweaponbar;
++	menuradiobutton_s	touchlayout;
+ 	menuradiobutton_s	brass;
+ 	menuradiobutton_s	wallmarks;
+ 	menuradiobutton_s	dynamiclights;
+@@ -117,6 +119,7 @@ static void Preferences_SetMenuItems( void ) {
+         s_preferences.crosshairColorBlue.curvalue       = trap_Cvar_VariableValue( "cg_crosshairColorBlue")*255.0f;
+ 	s_preferences.simpleitems.curvalue		= trap_Cvar_VariableValue( "cg_simpleItems" ) != 0;
+         s_preferences.alwaysweaponbar.curvalue		= trap_Cvar_VariableValue( "cg_alwaysWeaponBar" ) != 0;
++	s_preferences.touchlayout.curvalue = trap_Cvar_VariableValue( "in_touchLayout" ) != 0;
+ 	s_preferences.brass.curvalue			= trap_Cvar_VariableValue( "cg_brassTime" ) != 0;
+ 	s_preferences.wallmarks.curvalue		= trap_Cvar_VariableValue( "cg_marks" ) != 0;
+ 	s_preferences.identifytarget.curvalue	= trap_Cvar_VariableValue( "cg_drawCrosshairNames" ) != 0;
+@@ -180,6 +183,10 @@ static void Preferences_Event( void* ptr, int notification ) {
+ 		trap_Cvar_SetValue( "cg_alwaysWeaponBar", s_preferences.alwaysweaponbar.curvalue );
+ 		break;
+ 
++	case ID_TOUCHLAYOUT:
++		trap_Cvar_SetValue( "in_touchLayout", s_preferences.touchlayout.curvalue );
++		break;
++
+ 	case ID_HIGHQUALITYSKY:
+ 		trap_Cvar_SetValue( "r_fastsky", !s_preferences.highqualitysky.curvalue );
+ 		break;
+@@ -525,6 +532,15 @@ static void Preferences_MenuInit( void ) {
+ 	s_preferences.teamchatbeep.generic.y	       = y;
+ 
+ 	y += BIGCHAR_HEIGHT+2;
++	s_preferences.touchlayout.generic.type     = MTYPE_RADIOBUTTON;
++	s_preferences.touchlayout.generic.name     = "New touch layout:";
++	s_preferences.touchlayout.generic.flags    = QMF_PULSEIFFOCUS|QMF_SMALLFONT;
++	s_preferences.touchlayout.generic.callback = Preferences_Event;
++	s_preferences.touchlayout.generic.id       = ID_TOUCHLAYOUT;
++	s_preferences.touchlayout.generic.x        = PREFERENCES_X_POS;
++	s_preferences.touchlayout.generic.y        = y;
++	y += BIGCHAR_HEIGHT+2;
++
+ 	s_preferences.back.generic.type	    = MTYPE_BITMAP;
+ 	s_preferences.back.generic.name     = ART_BACK0;
+ 	s_preferences.back.generic.flags    = QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS;
+@@ -547,6 +563,7 @@ static void Preferences_MenuInit( void ) {
+         Menu_AddItem( &s_preferences.menu, &s_preferences.crosshairColorBlue );
+ 	Menu_AddItem( &s_preferences.menu, &s_preferences.simpleitems );
+         Menu_AddItem( &s_preferences.menu, &s_preferences.alwaysweaponbar );
++	Menu_AddItem( &s_preferences.menu, &s_preferences.touchlayout );
+ 	Menu_AddItem( &s_preferences.menu, &s_preferences.wallmarks );
+ 	Menu_AddItem( &s_preferences.menu, &s_preferences.brass );
+ 	Menu_AddItem( &s_preferences.menu, &s_preferences.dynamiclights );
 diff --git a/code/q3_ui/ui_qmenu.c b/code/q3_ui/ui_qmenu.c
 index cdbb385..7e85e82 100644
 --- a/code/q3_ui/ui_qmenu.c

@@ -1,3 +1,78 @@
+diff --git a/Makefile b/Makefile
+index 6c391b6..179facb 100644
+--- a/Makefile
++++ b/Makefile
+@@ -1395,6 +1395,7 @@ Q3OBJ = \
+   $(B)/client/cl_cin.o \
+   $(B)/client/cl_console.o \
+   $(B)/client/cl_input.o \
++  $(B)/client/cl_touch.o \
+   $(B)/client/cl_keys.o \
+   $(B)/client/cl_main.o \
+   $(B)/client/cl_net_chan.o \
+diff --git a/code/client/cl_input.c b/code/client/cl_input.c
+index f238662..c91daa9 100644
+--- a/code/client/cl_input.c
++++ b/code/client/cl_input.c
+@@ -965,7 +965,7 @@ void CL_MouseMove(usercmd_t *cmd)
+ 	if ( cg_touchscreenControls->integer == TOUCHSCREEN_SHOOT_UNDER_FINGER )
+ 		return;
+ 
+-	if ( cl.viewangles[PITCH] != 0 && cl_pitchAutoCenter->integer ) {
++	if ( cl.viewangles[PITCH] != 0 && cl_pitchAutoCenter->integer && !CL_TouchActive() ) {
+ 		cl.viewangles[PITCH] += j_androidAutoCenterViewSpeed->value * cls.unscaledFrametime * ( ( cl.viewangles[PITCH] > 0 ) ? -1 : 1 );
+ 		if ( fabs( cl.viewangles[PITCH] ) < j_androidAutoCenterViewSpeed->value * cls.unscaledFrametime * 2.0f )
+ 			cl.viewangles[PITCH] = 0;
+@@ -1107,6 +1107,8 @@ usercmd_t CL_CreateCmd( void ) {
+ 
+ 	CL_CmdButtons( &cmd );
+ 
++	CL_TouchMove( &cmd );
++
+ 	CL_ProcessAccelerometer();
+ 
+ 	CL_ProcessTapToShootCrosshair();
+diff --git a/code/client/cl_main.c b/code/client/cl_main.c
+index 3a0fdcf..1dafea4 100644
+--- a/code/client/cl_main.c
++++ b/code/client/cl_main.c
+@@ -3803,7 +3803,7 @@ void CL_Init( void ) {
+ 	in_gyroscope = Cvar_Get ("in_gyroscope", "1", CVAR_ARCHIVE);
+ 	in_gyroscopeSensitivity = Cvar_Get ("in_gyroscopeSensitivity", "2", CVAR_ARCHIVE);
+ 	in_gyroscopeAxesSwap = Cvar_Get ("in_gyroscopeAxesSwap", "0", CVAR_ARCHIVE);
+-	in_swipeAngle = Cvar_Get ("in_swipeAngle", "180", CVAR_ARCHIVE);
++	in_swipeAngle = Cvar_Get ("in_swipeAngle", "0", CVAR_ARCHIVE);
+ 	in_swipeSensitivity = Cvar_Get ("in_swipeSensitivity", "25", CVAR_ARCHIVE);
+ 	r_cardboardStereo = Cvar_Get ("r_cardboardStereo", getenv("CARDBOARD_VR") ? "1" : "0", 0);
+ 
+diff --git a/code/client/cl_scrn.c b/code/client/cl_scrn.c
+index 6acd927..bdc1ed1 100644
+--- a/code/client/cl_scrn.c
++++ b/code/client/cl_scrn.c
+@@ -550,6 +550,7 @@ void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
+ 		case CA_ACTIVE:
+ 			// always supply STEREO_CENTER as vieworg offset is now done by the engine.
+ 			CL_CGameRendering(stereoFrame);
++			CL_TouchDraw();
+ 			SCR_DrawDemoRecording();
+ #ifdef USE_VOIP
+ 			SCR_DrawVoipMeter();
+diff --git a/code/client/client.h b/code/client/client.h
+index c8469ca..c256276 100644
+--- a/code/client/client.h
++++ b/code/client/client.h
+@@ -436,6 +436,11 @@ extern	cvar_t	*in_swipeFreeCrosshairOffset;
+ extern	cvar_t	*in_swipeFreeStickyEdges;
+ extern	cvar_t	*cg_railgunAutoZoom;
+ extern	cvar_t	*cg_touchscreenControls;
++qboolean CL_TouchActive( void );
++void CL_TouchPointer( int id, int x, int y, qboolean down, qboolean tapped );
++void CL_TouchUpdate( void );
++void CL_TouchMove( usercmd_t *cmd );
++void CL_TouchDraw( void );
+ extern	cvar_t	*cg_cameraRotateButton;
+ extern	cvar_t	*in_swapGamepadSticks;
+ // Some part of game state needed for touchscreen input handling
 diff --git a/code/client/snd_codec_ogg.c b/code/client/snd_codec_ogg.c
 index c424649..743d12e 100644
 --- a/code/client/snd_codec_ogg.c
@@ -78,6 +153,85 @@ index 10dc591..d7857d0 100644
  {
  	uint32_t Width;
  	uint32_t Height;
+diff --git a/code/sdl/sdl_input.c b/code/sdl/sdl_input.c
+index 99f0434..152e795 100644
+--- a/code/sdl/sdl_input.c
++++ b/code/sdl/sdl_input.c
+@@ -870,6 +870,7 @@ struct TouchPointer_t { short x; short y; short pressed; } touchPointers[MAX_POI
+ struct FilteredTouchPointer_t { short idx; short pressed; short oldpressed; }
+ 	filteredTouch[MAX_FILTERED] = { {-1, 0}, {-1, 0} };
+ short deferredTouch = 0;
++static short touchTapped[MAX_POINTERS];
+ 
+ static void IN_ProcessTouchPoints( void )
+ {
+@@ -1003,7 +1004,7 @@ static void IN_ProcessEvents( void )
+ 				break;
+ 
+ 			case SDL_MOUSEMOTION:
+-				if( mouseActive )
++				if( mouseActive && !CL_TouchActive() )
+ 					Com_QueueEvent( 0, SE_MOUSE, e.motion.x, e.motion.y, 0, NULL );
+ 				break;
+ 
+@@ -1022,6 +1023,7 @@ static void IN_ProcessEvents( void )
+ 						case 7:   b = K_MOUSE5;     break;
+ 						default:  b = K_AUX1 + ( e.button.button - 8 ) % 16; break;
+ 					}
++					if( !CL_TouchActive() || e.type == SDL_MOUSEBUTTONUP )
+ 					Com_QueueEvent( 0, SE_KEY, b,
+ 						( e.type == SDL_MOUSEBUTTONDOWN ? qtrue : qfalse ), 0, NULL );
+ 				}
+@@ -1029,7 +1031,7 @@ static void IN_ProcessEvents( void )
+ 			
+ 			case SDL_JOYAXISMOTION: // Android accelerometer and on-screen joystick
+ 				{
+-					if( e.jaxis.which == JOY_SDL_TOUCHSCREEN && e.jaxis.axis < 2 ) // joy 0 axes 0-1 = screen joystick
++					if( e.jaxis.which == JOY_SDL_TOUCHSCREEN && e.jaxis.axis < 2 && !CL_TouchActive() ) // joy 0 axes 0-1 = screen joystick
+ 						Com_QueueEvent( 0, SE_JOYSTICK_AXIS, e.jaxis.axis + JOY_AXIS_SCREENJOY_X, e.jaxis.value, 0, NULL );
+ 					if( e.jaxis.which == JOY_SDL_GYROSCOPE && e.jaxis.axis >= 2 && e.jaxis.axis <= 4 ) // joy 1 axes 2-4 = gyroscope
+ 						Com_QueueEvent( 0, SE_GYROSCOPE, e.jaxis.axis - 2, e.jaxis.value, 0, NULL );
+@@ -1066,7 +1068,10 @@ static void IN_ProcessEvents( void )
+ 					if( e.jbutton.which == JOY_SDL_TOUCHSCREEN && e.jbutton.button < MAX_POINTERS )
+ 					{
+ 						touchPointers[e.jbutton.button].pressed = (e.jbutton.state == SDL_PRESSED);
+-						IN_ProcessTouchPoints();
++						if( e.jbutton.state == SDL_PRESSED )
++							touchTapped[e.jbutton.button] = 1;
++						if( !CL_TouchActive() )
++							IN_ProcessTouchPoints();
+ 					}
+ 				}
+ 				break;
+@@ -1088,9 +1093,9 @@ static void IN_ProcessEvents( void )
+ 							touchPointers[e.jball.ball].y =
+ 								(touchPointers[e.jball.ball].y - cls.glconfig.vidHeight * 0.13f) / 0.74f;
+ 						}
+-						if( e.jball.ball == filteredTouch[0].idx )
++						if( e.jball.ball == filteredTouch[0].idx && !CL_TouchActive() )
+ 							Com_QueueEvent( 0, SE_MOUSE, touchPointers[e.jball.ball].x, touchPointers[e.jball.ball].y, 0, NULL );
+-						if( e.jball.ball == filteredTouch[1].idx )
++						if( e.jball.ball == filteredTouch[1].idx && !CL_TouchActive() )
+ 							Com_QueueEvent( 0, SE_MOUSE2, touchPointers[e.jball.ball].x, touchPointers[e.jball.ball].y, 0, NULL );
+ 					}
+ 				}
+@@ -1131,6 +1136,16 @@ static void IN_ProcessEvents( void )
+ 		}
+ 	}
+ 
++	CL_TouchUpdate();
++	{
++		int i;
++		for( i = 0; i < MAX_POINTERS; i++ )
++		{
++			CL_TouchPointer( i, touchPointers[i].x, touchPointers[i].y, touchPointers[i].pressed != 0, touchTapped[i] != 0 );
++			touchTapped[i] = 0;
++		}
++	}
++
+ 	if( deferredTouch > 0 )
+ 	{
+ 		deferredTouch --;
 diff --git a/misc/quake3-tango.png b/misc/quake3-tango.png
 old mode 100644
 new mode 100755

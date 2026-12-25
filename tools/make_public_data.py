@@ -38,4 +38,7 @@ if __name__ == '__main__':
             out.writestr('baseoa/' + name, data)
         for f in ('COPYING', 'CREDITS'):
             out.write(DEMO + f, 'baseoa/' + f + '.txt')
+        # last on purpose: the app takes this file as the sign that everything before it arrived (TaeonUpdate.java)
+        version = open('tools/oa_android_folder.py').read().split('/releases/download/')[1].split('/')[0]
+        out.writestr('baseoa/taeon-version.txt', version + '\n')
     print('wrote', OUT, os.path.getsize(OUT) // 1000000, 'MB')

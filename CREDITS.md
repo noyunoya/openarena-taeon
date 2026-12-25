@@ -33,3 +33,7 @@
 
 - Green menu buttons, frames and arrows: OpenArena's own art (GPL), recoloured. The wall behind the player model is our own (tools/make_taeon_menu.py).
 - Android touch buttons: the themes shipped with pelya's commandergenius, recoloured at build time (tools/oa_android_folder.py).
+
+## Touch controls (Android, in_touchLayout 1)
+
+- The behaviour follows engine/client/input/in_touch.c from Xash3D FWGS (https://github.com/FWGS/xash3d-fwgs), "touchscreen support prototype" by mittorn, GPLv3 or later. Our code: tools/android/touch/cl_touch.c, GPLv3 or later, so the app built with it is distributed under GPLv3.

@@ -5,7 +5,7 @@ def sub(path, old, new):
     s = open(path).read()
     if new in s: return
     assert s.count(old) == 1, (path, old); open(path, 'w').write(s.replace(old, new))
-DATA_ZIP = 'https://github.com/noyunoya/OpenArena-Taeon/releases/download/v0.0.5/taeon-data.zip'   # tools/make_public_data.py
+DATA_ZIP = 'https://github.com/noyunoya/OpenArena-Taeon/releases/download/v0.0.6/taeon-data.zip'   # tools/make_public_data.py
 cfg = 'project/jni/application/openarena/AndroidAppSettings.cfg'
 s = open(cfg).read()
 for key, value in (('AppName', '"OpenArena:Taeon"'), ('AccessSdCard', 'y'), ('ReadObbFile', 'n'),
@@ -90,6 +90,9 @@ sub(manifest, '\t\t<activity android:name="RestartMainActivity"',
     '\t\t<activity android:name="TaeonContent" android:label="Get custom content" android:exported="false"\n'
     '\t\t\t\t  android:process=":content" android:theme="@android:style/Theme.DeviceDefault" />\n'
     '\t\t<activity android:name="RestartMainActivity"')
+# a quick one-finger flick to look no longer finishes itself into a 180 degree turn (in_swipeAngle 180 brings it back)
+sub('project/jni/application/openarena/engine/code/client/cl_main.c',
+    'Cvar_Get ("in_swipeAngle", "180", CVAR_ARCHIVE)', 'Cvar_Get ("in_swipeAngle", "0", CVAR_ARCHIVE)')
 # two-finger gestures start turned off; a phone that already saved them on is switched off once, then left to its owner
 settings = 'project/java/Settings.java'
 sub(settings, """		for( int i = 0; i < Globals.MultitouchGesturesUsed.length; i++ )
@@ -107,16 +110,111 @@ sub(settings, """			Log.i("SDL", "libSDL: Settings.LoadConfig(): loaded settings
 			}
 			Log.i("SDL", "libSDL: Settings.LoadConfig(): loaded settings successfully");
 """)
-# the data zip is left alone when the folder already holds all of it (copied by hand, or fetched before): never write
-# over someone's own files.  zz_zombie.pk3 is the last pack in the zip, so a download cut short is fetched again
-sub('project/java/DataDownloader.java', """		HttpURLConnection request = null;
+# the data zip is fetched when the folder holds another release of it, or none (tools/android/TaeonUpdate.java).
+# Files that already match are left alone, changed ones are moved to taeon-old first, and other people's mods are never
+# looked at.  Without a connection an older release still plays
+shutil.copy(os.path.join(TOOLS, 'android', 'TaeonUpdate.java'), 'project/java/')
+D = 'project/java/DataDownloader.java'
+text = open(D).read()                                   # a checkout built before still has the rule that skipped updates
+open(D, 'w').write(text.replace('''		if( DataDownloadUrl.contains("taeon-data.zip") && new File(getOutFilePath("baseoa/zz_zombie.pk3")).exists() )
+			return true;
+
+''', ''))
+sub(D, """		HttpURLConnection request = null;
 		long totalLen = 0;
-""", """		if( DataDownloadUrl.contains("taeon-data.zip") && new File(getOutFilePath("baseoa/zz_zombie.pk3")).exists() )
+""", """		if( DataDownloadUrl.contains("taeon-data.zip") && TaeonUpdate.upToDate(new File(outFilesDir), DataDownloadUrl) )
 			return true;
 
 		HttpURLConnection request = null;
 		long totalLen = 0;
 """)
+sub(D, """String.valueOf(i) + ".flag", count+1, total, i) )
+				{
+					if ( ! downloadFiles[i].contains("<ARCH>")""", """String.valueOf(i) + ".flag", count+1, total, i) )
+				{
+					if( downloadFiles[i].contains("taeon-data.zip") && TaeonUpdate.playable(new File(outFilesDir)) )
+					{
+						count += 1;
+						continue;
+					}
+					if ( ! downloadFiles[i].contains("<ARCH>")""")
+sub(D, """						File ff = new File(path);
+						ff.delete();
+						throw new Exception();""", """						throw new Exception(); // replaced below, once the new one is complete""")
+sub(D, """				} catch( Exception e ) { }
+
+				try {
+					out = new FileOutputStream( path );""", """				} catch( Exception e ) { }
+
+				final String target = path;
+				path = path + ".part";
+				try {
+					out = new FileOutputStream( path );""")
+sub(D, """						//throw new Exception();
+					}
+""", """						//throw new Exception();
+					}
+					TaeonUpdate.install(new File(path), new File(target), new File(outFilesDir), url);
+""")
+# Xash3D-style touch controls (tools/android/touch/cl_touch.c, GPLv3), off unless in_touchLayout is 1
+E = 'project/jni/application/openarena/engine/'
+shutil.copy(os.path.join(TOOLS, 'android', 'touch', 'cl_touch.c'), E + 'code/client/')
+sub(E + 'Makefile', '  $(B)/client/cl_input.o \\\n', '  $(B)/client/cl_input.o \\\n  $(B)/client/cl_touch.o \\\n')
+sub(E + 'code/client/client.h', 'extern	cvar_t	*cg_touchscreenControls;', """extern	cvar_t	*cg_touchscreenControls;
+qboolean CL_TouchActive( void );
+void CL_TouchPointer( int id, int x, int y, qboolean down, qboolean tapped );
+void CL_TouchUpdate( void );
+void CL_TouchMove( usercmd_t *cmd );
+void CL_TouchDraw( void );""")
+I = E + 'code/client/cl_input.c'
+sub(I, """	CL_CmdButtons( &cmd );
+
+	CL_ProcessAccelerometer();""", """	CL_CmdButtons( &cmd );
+
+	CL_TouchMove( &cmd );
+
+	CL_ProcessAccelerometer();""")
+sub(I, 'if ( cl.viewangles[PITCH] != 0 && cl_pitchAutoCenter->integer ) {',
+    'if ( cl.viewangles[PITCH] != 0 && cl_pitchAutoCenter->integer && !CL_TouchActive() ) {')
+S = E + 'code/client/cl_scrn.c'
+sub(S, """			CL_CGameRendering(stereoFrame);
+			SCR_DrawDemoRecording();""", """			CL_CGameRendering(stereoFrame);
+			CL_TouchDraw();
+			SCR_DrawDemoRecording();""")
+N = E + 'code/sdl/sdl_input.c'
+sub(N, 'short deferredTouch = 0;\n', 'short deferredTouch = 0;\nstatic short touchTapped[MAX_POINTERS];\n')
+sub(N, """						touchPointers[e.jbutton.button].pressed = (e.jbutton.state == SDL_PRESSED);
+						IN_ProcessTouchPoints();""", """						touchPointers[e.jbutton.button].pressed = (e.jbutton.state == SDL_PRESSED);
+						if( e.jbutton.state == SDL_PRESSED )
+							touchTapped[e.jbutton.button] = 1;
+						if( !CL_TouchActive() )
+							IN_ProcessTouchPoints();""")
+sub(N, 'if( e.jball.ball == filteredTouch[0].idx )', 'if( e.jball.ball == filteredTouch[0].idx && !CL_TouchActive() )')
+sub(N, 'if( e.jball.ball == filteredTouch[1].idx )', 'if( e.jball.ball == filteredTouch[1].idx && !CL_TouchActive() )')
+# while ours are up, a finger must not also act as pelya's mouse (which fires) or their joystick
+sub(N, """				if( mouseActive )
+					Com_QueueEvent( 0, SE_MOUSE, e.motion.x""", """				if( mouseActive && !CL_TouchActive() )
+					Com_QueueEvent( 0, SE_MOUSE, e.motion.x""")
+sub(N, """					Com_QueueEvent( 0, SE_KEY, b,
+						( e.type""", """					if( !CL_TouchActive() || e.type == SDL_MOUSEBUTTONUP )
+					Com_QueueEvent( 0, SE_KEY, b,
+						( e.type""")
+sub(N, 'if( e.jaxis.which == JOY_SDL_TOUCHSCREEN && e.jaxis.axis < 2 ) // joy 0',
+    'if( e.jaxis.which == JOY_SDL_TOUCHSCREEN && e.jaxis.axis < 2 && !CL_TouchActive() ) // joy 0')
+sub(N, """	if( deferredTouch > 0 )
+	{""", """	CL_TouchUpdate();
+	{
+		int i;
+		for( i = 0; i < MAX_POINTERS; i++ )
+		{
+			CL_TouchPointer( i, touchPointers[i].x, touchPointers[i].y, touchPointers[i].pressed != 0, touchTapped[i] != 0 );
+			touchTapped[i] = 0;
+		}
+	}
+
+	if( deferredTouch > 0 )
+	{""")
+
 sub('project/java/Video.java', 'String commandline = Globals.CommandLine;',
     'String commandline = Globals.CommandLine;\n\t\tcommandline += TaeonContent.modArgs();')
 # our icon (tools/make_taeon_icon.py); pelya's icon.png is a link into the engine, so it is replaced, not written through

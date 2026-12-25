@@ -10,7 +10,7 @@ DESK = 'C:/Games/'
 SRC, OUT = DESK + 'openarena-0.8.8/', DESK + 'openarena-demo/'
 Q3 = 'C:/Program Files (x86)/Steam/steamapps/common/Quake 3 Arena/'
 # sarge is the game's fall-back; beret (with its Headcrash skin) is along for variety; the rest are in the ladder
-KEEP_PLAYERS = {'sarge', 'beret', 'assassin', 'major', 'sergei', 'skelebot', 'smarine'}
+KEEP_PLAYERS = {'sarge', 'beret', 'assassin', 'major', 'sergei', 'skelebot', 'smarine', 'gargoyle'}
 ALL_PLAYERS = KEEP_PLAYERS | {'angelyss', 'arachna', 'ayumi', 'dmo', 'gargoyle', 'grism', 'sorceress', 'hnt', 'kyonshi', 'liz', 'merman',
                               'neko', 'penguin', 'slshish', 'tony'}
 NEW = ['baseq3/aa_ironranger_model', 'baseq3/aa_krusade_model', 'baseq3/aa_xray_model', 'baseq3/aa_flisk_model',

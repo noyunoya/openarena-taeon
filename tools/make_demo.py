@@ -48,8 +48,8 @@ type "single ffa tourney"
 special "training"
 }
 {
-map "demo_tutorial"
-longname "Tutorial"
+map "fan"
+longname "Proving Ground"
 bots "Khrome"
 fraglimit 5
 type "single ffa tourney"

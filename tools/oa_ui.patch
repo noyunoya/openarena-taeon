@@ -1042,18 +1042,19 @@ index d7c2311..6063673 100644
  		Weapon_HookFree(client->hook);
  	}
 diff --git a/code/game/g_bot.c b/code/game/g_bot.c
-index d7538bc..f552acb 100644
+index d7538bc..5bc372e 100644
 --- a/code/game/g_bot.c
 +++ b/code/game/g_bot.c
-@@ -1015,7 +1015,7 @@ void G_InitBots( qboolean restart ) {
+@@ -1015,9 +1015,6 @@ void G_InitBots( qboolean restart ) {
  
  		basedelay = BOT_BEGIN_DELAY_BASE;
  		strValue = Info_ValueForKey( arenainfo, "special" );
 -		if( Q_stricmp( strValue, "training" ) == 0 ) {
-+		if( Q_stricmp( strValue, "warmup" ) == 0 ) {		// only the lesson room needs the head start
- 			basedelay += 10000;
- 		}
+-			basedelay += 10000;
+-		}
  
+ 		if( !restart ) {
+ 			G_SpawnBots( Info_ValueForKey( arenainfo, "bots" ), basedelay );
 diff --git a/code/game/g_client.c b/code/game/g_client.c
 index e58ef91..3a0e748 100644
 --- a/code/game/g_client.c
@@ -2488,12 +2489,26 @@ index cdbb385..7e85e82 100644
  	menu_in_sound	= trap_S_RegisterSound( "sound/misc/menu1.wav", qfalse );
  	menu_move_sound	= trap_S_RegisterSound( "sound/misc/menu2.wav", qfalse );
 diff --git a/code/q3_ui/ui_sparena.c b/code/q3_ui/ui_sparena.c
-index 157670e..f5909fd 100644
+index 157670e..04cc7ed 100644
 --- a/code/q3_ui/ui_sparena.c
 +++ b/code/q3_ui/ui_sparena.c
-@@ -36,9 +36,12 @@ void UI_SPArena_Start( const char *arenaInfo ) {
+@@ -27,6 +27,8 @@ void UI_SPArena_Start( const char *arenaInfo ) {
+ 	int		level;
+ 	int		n;
+ 	char	*txt;
++	qboolean	opensTier;
++	char	mapName[MAX_QPATH];
+ 
+ 	n = (int)trap_Cvar_VariableValue( "sv_maxclients" );
+ 	if ( n < 8 ) {
+@@ -35,16 +37,35 @@ void UI_SPArena_Start( const char *arenaInfo ) {
+ 
  	level = atoi( Info_ValueForKey( arenaInfo, "num" ) );
  	txt = Info_ValueForKey( arenaInfo, "special" );
++	// decided now: the arena lookups below reuse the buffer txt points into, which made the Assassin's fight
++	// pass for the warm-up and play the Tier 0 screen a second time
++	opensTier = !Q_stricmp( txt, "warmup" ) || ( !Q_stricmp( txt, "training" ) && !UI_GetSpecialArenaInfo( "warmup" ) );
++	txt = Info_ValueForKey( arenaInfo, "special" );
  	if( txt[0] ) {
 -		if( Q_stricmp( txt, "training" ) == 0 ) {
 +		if( Q_stricmp( txt, "warmup" ) == 0 ) {
@@ -2505,13 +2520,15 @@ index 157670e..f5909fd 100644
  		else if( Q_stricmp( txt, "final" ) == 0 ) {
  			level = UI_GetNumSPTiers() * ARENAS_PER_TIER;
  		}
-@@ -46,5 +49,16 @@ void UI_SPArena_Start( const char *arenaInfo ) {
+ 	}
  	trap_Cvar_SetValue( "ui_spSelection", level );
  
- 	map = Info_ValueForKey( arenaInfo, "map" );
+-	map = Info_ValueForKey( arenaInfo, "map" );
++	Q_strncpyz( mapName, Info_ValueForKey( arenaInfo, "map" ), sizeof(mapName) );
++	map = mapName;
 +	// the first fight opens on its Tier 0 screen, which hands over to the map when it ends or is skipped
 +	// the Tier 0 screen opens the tier: before its first fight
-+	if( Q_stricmp( txt, "warmup" ) == 0 || ( Q_stricmp( txt, "training" ) == 0 && !UI_GetSpecialArenaInfo( "warmup" ) ) ) {
++	if( opensTier ) {
 +		fileHandle_t	video;
 +		if( trap_FS_FOpenFile( "video/tier0.RoQ", &video, FS_READ ) > 0 ) {
 +			trap_FS_FCloseFile( video );
@@ -2623,10 +2640,21 @@ index beee559..5aff0e1 100644
  		currentSet = level / ARENAS_PER_TIER;
  		currentGame = level % ARENAS_PER_TIER;
 diff --git a/code/q3_ui/ui_sppostgame.c b/code/q3_ui/ui_sppostgame.c
-index a96871a..67a71c9 100644
+index a96871a..416ba9e 100644
 --- a/code/q3_ui/ui_sppostgame.c
 +++ b/code/q3_ui/ui_sppostgame.c
-@@ -289,6 +289,17 @@ static void UI_SPPostgameMenu_MenuDrawScoreLine( int n, int y ) {
+@@ -148,6 +148,10 @@ static void UI_SPPostgameMenu_NextEvent( void* ptr, int event ) {
+ 	}
+ 
+ 	arenaInfo = UI_GetArenaInfoByNumber( level );
++	// Tier 0 is two fights: after the warm-up comes the training arena, whatever their numbers are
++	if( postgameMenuInfo.won != 0 && !Q_stricmp( Info_ValueForKey( arenainfo, "special" ), "warmup" ) ) {
++		arenaInfo = UI_GetSpecialArenaInfo( "training" );
++	}
+ 	if ( !arenaInfo ) {
+ 		return;
+ 	}
+@@ -289,6 +293,17 @@ static void UI_SPPostgameMenu_MenuDrawScoreLine( int n, int y ) {
  }
  
  
@@ -2644,7 +2672,7 @@ index a96871a..67a71c9 100644
  /*
  =================
  UI_SPPostgameMenu_MenuDraw
-@@ -355,8 +366,14 @@ static void UI_SPPostgameMenu_MenuDraw( void ) {
+@@ -355,8 +370,14 @@ static void UI_SPPostgameMenu_MenuDraw( void ) {
  				return;
  			}
  		}
